@@ -37,8 +37,14 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && update-ca-certificates
 
+RUN groupadd --system --gid 10001 newapi \
+    && useradd --system --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin newapi \
+    && mkdir -p /data /app/logs \
+    && chown -R 10001:10001 /data /app/logs
+
 COPY --from=builder2 /build/new-api /
 COPY LICENSE NOTICE THIRD-PARTY-LICENSES.md /licenses/
 EXPOSE 3000
 WORKDIR /data
+USER 10001:10001
 ENTRYPOINT ["/new-api"]
