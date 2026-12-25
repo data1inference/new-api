@@ -7003,6 +7003,7 @@
     "Too many login sessions were created recently. Please wait for the rolling window to pass, then try again.": "Trop de sessions de connexion ont été créées récemment. Attendez la fin de la fenêtre glissante, puis réessayez.",
     "Too many login attempts. Please try again in {{minutes}} min.": "Trop de tentatives de connexion. Réessayez dans {{minutes}} min.",
     "Too many requests": "Trop de requêtes",
+    "Too many requests. Please try again in {{minutes}} min.": "Trop de requêtes. Réessayez dans {{minutes}} min.",
     "Took {{ms}} ms": "Durée : {{ms}} ms",
     "Tool / function declarations the model may call": "Déclarations d'outils / fonctions que le modèle peut appeler",
     "Tool identifier": "Identifiant d’outil",

@@ -7003,6 +7003,7 @@
     "Too many login sessions were created recently. Please wait for the rolling window to pass, then try again.": "最近作成されたログインセッションが多すぎます。ローリングウィンドウが経過してから、もう一度お試しください。",
     "Too many login attempts. Please try again in {{minutes}} min.": "ログイン試行回数が多すぎます。{{minutes}} 分後にもう一度お試しください。",
     "Too many requests": "リクエストが多すぎます",
+    "Too many requests. Please try again in {{minutes}} min.": "リクエストが多すぎます。{{minutes}} 分後にもう一度お試しください。",
     "Took {{ms}} ms": "{{ms}} ミリ秒かかりました",
     "Tool / function declarations the model may call": "モデルが呼び出せるツール / 関数の宣言",
     "Tool identifier": "ツールID",

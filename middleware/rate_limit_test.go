@@ -69,6 +69,12 @@ func TestRedisIPRateLimiterThresholdTTLAndNamespace(t *testing.T) {
 	limitedResponse := performRateLimitRequest(router, "/limited", remoteAddr)
 	assert.Equal(t, http.StatusTooManyRequests, limitedResponse.Code)
 	assert.Equal(t, "37", limitedResponse.Header().Get("Retry-After"))
+	assert.JSONEq(t, `{
+		"success": false,
+		"message": "Too many requests. Please try again in 1 min.",
+		"message_key": "Too many requests. Please try again in {{minutes}} min.",
+		"message_params": {"minutes": 1}
+	}`, limitedResponse.Body.String())
 
 	key := redisIPRateLimitKey("TEST", "192.0.2.10")
 	count, err := redisServer.Get(key)

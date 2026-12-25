@@ -7003,6 +7003,7 @@
     "Too many login sessions were created recently. Please wait for the rolling window to pass, then try again.": "近期建立的登入工作階段過多。請等待滾動時間窗口結束後再試。",
     "Too many login attempts. Please try again in {{minutes}} min.": "登入嘗試次數過多，請在 {{minutes}} 分鐘後重試。",
     "Too many requests": "請求過於頻繁",
+    "Too many requests. Please try again in {{minutes}} min.": "請求過於頻繁，請在 {{minutes}} 分鐘後重試。",
     "Took {{ms}} ms": "用時 {{ms}} 毫秒",
     "Tool / function declarations the model may call": "模型可呼叫的工具 / 函數聲明",
     "Tool identifier": "工具標識",

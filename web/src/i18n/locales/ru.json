@@ -7003,6 +7003,7 @@
     "Too many login sessions were created recently. Please wait for the rolling window to pass, then try again.": "За последнее время создано слишком много сеансов входа. Дождитесь окончания скользящего временного окна и повторите попытку.",
     "Too many login attempts. Please try again in {{minutes}} min.": "Слишком много попыток входа. Повторите через {{minutes}} мин.",
     "Too many requests": "Слишком много запросов",
+    "Too many requests. Please try again in {{minutes}} min.": "Слишком много запросов. Повторите через {{minutes}} мин.",
     "Took {{ms}} ms": "Заняло {{ms}} мс",
     "Tool / function declarations the model may call": "Объявления инструментов и функций, которые модель может вызывать",
     "Tool identifier": "Идентификатор инструмента",
