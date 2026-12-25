@@ -385,6 +385,12 @@ func ResetPassword(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	// Proving control of the email ends a login pause that someone else caused.
+	if user, err := model.GetUniqueUserByEmail(req.Email); err == nil {
+		if err = service.ClearLoginAttempts(c.Request.Context(), service.LoginAttemptAccount(user.Id, req.Email)); err != nil {
+			common.SysError(common.LogText("Login attempt reset failed: %v", err))
+		}
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",

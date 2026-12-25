@@ -7001,6 +7001,7 @@
     "Too many incorrect codes. Start email verification again.": "验证码错误次数过多，请重新开始邮箱验证。",
     "Too many items in batch request, maximum is {{max}}": "批量请求数量过多，最多 {{max}} 条",
     "Too many login sessions were created recently. Please wait for the rolling window to pass, then try again.": "近期创建的登录会话过多。请等待滚动时间窗口结束后再试。",
+    "Too many login attempts. Please try again in {{minutes}} min.": "登录尝试次数过多，请在 {{minutes}} 分钟后重试。",
     "Too many requests": "请求过于频繁",
     "Took {{ms}} ms": "用时 {{ms}} 毫秒",
     "Tool / function declarations the model may call": "模型可调用的工具 / 函数声明",

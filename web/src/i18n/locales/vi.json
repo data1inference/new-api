@@ -7001,6 +7001,7 @@
     "Too many incorrect codes. Start email verification again.": "Nhập sai mã quá nhiều lần. Vui lòng bắt đầu xác minh email lại.",
     "Too many items in batch request, maximum is {{max}}": "Yêu cầu hàng loạt có quá nhiều mục, tối đa là {{max}}",
     "Too many login sessions were created recently. Please wait for the rolling window to pass, then try again.": "Gần đây đã tạo quá nhiều phiên đăng nhập. Vui lòng chờ cửa sổ thời gian trượt kết thúc rồi thử lại.",
+    "Too many login attempts. Please try again in {{minutes}} min.": "Quá nhiều lần thử đăng nhập. Vui lòng thử lại sau {{minutes}} phút.",
     "Too many requests": "Quá nhiều yêu cầu",
     "Took {{ms}} ms": "Mất {{ms}} ms",
     "Tool / function declarations the model may call": "Khai báo công cụ / hàm mà model có thể gọi",

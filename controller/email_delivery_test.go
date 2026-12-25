@@ -15,6 +15,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
@@ -490,6 +491,16 @@ func TestPasswordResetUsesStoredEmailAndSingleUseToken(t *testing.T) {
 	assert.Contains(t, resp.Body.String(), `"success":false`)
 
 	// 4. Redeeming once with the real email resets the password and rotates auth version.
+	// It also ends a login pause.
+	account := service.LoginAttemptAccount(victim.Id, victim.Email)
+	t.Cleanup(func() { _ = service.ClearLoginAttempts(t.Context(), account) })
+	for range common.LoginFailureLimitNum {
+		_, err := service.ReserveLoginAttempt(t.Context(), account)
+		require.NoError(t, err)
+	}
+	retryAfter, err := service.ReserveLoginAttempt(t.Context(), account)
+	require.NoError(t, err)
+	require.Positive(t, retryAfter)
 	resp = httptest.NewRecorder()
 	ctx, _ = gin.CreateTestContext(resp)
 	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/user/reset", strings.NewReader(`{"email":"Victim+Tag@Example.com","token":"`+token+`"}`))
@@ -508,6 +519,9 @@ func TestPasswordResetUsesStoredEmailAndSingleUseToken(t *testing.T) {
 	assert.True(t, common.ValidatePasswordAndHash(resetResp.Data, updated.Password))
 	assert.False(t, common.ValidatePasswordAndHash("OriginalPass123!", updated.Password))
 	assert.Equal(t, int64(2), updated.AuthVersion)
+	retryAfter, err = service.ReserveLoginAttempt(t.Context(), account)
+	require.NoError(t, err)
+	assert.Zero(t, retryAfter)
 
 	// 5. Replaying the same token is rejected.
 	resp = httptest.NewRecorder()

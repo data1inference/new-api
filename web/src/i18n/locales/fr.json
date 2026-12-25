@@ -7001,6 +7001,7 @@
     "Too many incorrect codes. Start email verification again.": "Trop de codes incorrects. Recommencez la vérification de l’adresse e-mail.",
     "Too many items in batch request, maximum is {{max}}": "Trop d'éléments dans la requête groupée, le maximum est {{max}}",
     "Too many login sessions were created recently. Please wait for the rolling window to pass, then try again.": "Trop de sessions de connexion ont été créées récemment. Attendez la fin de la fenêtre glissante, puis réessayez.",
+    "Too many login attempts. Please try again in {{minutes}} min.": "Trop de tentatives de connexion. Réessayez dans {{minutes}} min.",
     "Too many requests": "Trop de requêtes",
     "Took {{ms}} ms": "Durée : {{ms}} ms",
     "Tool / function declarations the model may call": "Déclarations d'outils / fonctions que le modèle peut appeler",

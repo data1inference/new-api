@@ -140,6 +140,13 @@ func InitEnv() {
 	CriticalRateLimitNum = GetEnvOrDefault("CRITICAL_RATE_LIMIT", 20)
 	CriticalRateLimitDuration = int64(GetEnvOrDefault("CRITICAL_RATE_LIMIT_DURATION", 20*60))
 
+	SessionRateLimitNum = positiveUserSessionEnv("SESSION_RATE_LIMIT", 300)
+	SessionRateLimitDuration = int64(positiveUserSessionEnv("SESSION_RATE_LIMIT_DURATION", 20*60))
+
+	LoginFailureLimitEnable = GetEnvOrDefaultBool("LOGIN_FAILURE_LIMIT_ENABLE", true)
+	LoginFailureLimitNum = positiveUserSessionEnv("LOGIN_FAILURE_LIMIT", 10)
+	LoginFailureLimitDuration = int64(positiveUserSessionEnv("LOGIN_FAILURE_LIMIT_DURATION", 15*60))
+
 	SearchRateLimitEnable = GetEnvOrDefaultBool("SEARCH_RATE_LIMIT_ENABLE", true)
 	SearchRateLimitNum = GetEnvOrDefault("SEARCH_RATE_LIMIT", 10)
 	SearchRateLimitDuration = int64(GetEnvOrDefault("SEARCH_RATE_LIMIT_DURATION", 60))

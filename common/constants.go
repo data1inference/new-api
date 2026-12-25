@@ -235,6 +235,16 @@ var (
 	CriticalRateLimitNum            = 20
 	CriticalRateLimitDuration int64 = 20 * 60
 
+	// Session refresh and logout, per IP. Kept apart from the critical limit so
+	// active users behind one shared IP cannot use up its login attempts.
+	SessionRateLimitNum            = 300
+	SessionRateLimitDuration int64 = 20 * 60
+
+	// Wrong passwords per account, whatever IP they come from.
+	LoginFailureLimitEnable         = true
+	LoginFailureLimitNum            = 10
+	LoginFailureLimitDuration int64 = 15 * 60
+
 	UploadRateLimitNum            = 10
 	UploadRateLimitDuration int64 = 60
 
