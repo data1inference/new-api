@@ -37,6 +37,9 @@ func TestLanguageFromUserSetting(t *testing.T) {
 		{"zh-Hant-TW", LangZhTW},
 		{"zh", LangZhCN},
 		{"en", LangEn},
+		{"ru", LangRu},
+		{"ru-RU", LangRu},
+		{"be-BY", LangRu},
 		{"fr", LangEn},
 		{"ja", LangEn},
 	} {
@@ -81,6 +84,7 @@ func TestBackendMessageLanguage(t *testing.T) {
 	t.Cleanup(func() { common.DefaultLanguage = "" })
 	quota := map[string]any{"Remaining": "$0.10"}
 	const english = "Insufficient user quota, remaining quota: $0.10"
+	const russian = "Недостаточно средств на балансе, остаток: $0.10"
 	const chinese = "用户额度不足, 剩余额度: $0.10"
 	for _, tc := range []struct {
 		name            string
@@ -93,6 +97,8 @@ func TestBackendMessageLanguage(t *testing.T) {
 		{"no preference header", "", "", "*", english},
 		{"nothing stated with a Chinese default", "zh-CN", "", "", chinese},
 		{"nothing stated with an English default", "en", "", "", english},
+		{"nothing stated with a Russian default", "ru", "", "", russian},
+		{"Belarusian browser header", "", "", "be-BY,be;q=0.9", russian},
 		{"header wins over the default", "zh-CN", "", "en-US,en;q=0.9", english},
 		{"header in a language without a locale", "zh-CN", "", "fr-FR", english},
 		{"saved language wins over the header", "", "zhTW", "en-US", "使用者額度不足，剩餘額度：$0.10"},

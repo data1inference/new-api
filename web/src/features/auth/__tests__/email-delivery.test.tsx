@@ -25,6 +25,7 @@ import {
 } from '@tanstack/react-router'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import i18n from 'i18next'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { Toaster } from '@/components/ui/sonner'
@@ -227,3 +228,25 @@ it.each([
     )
   }
 )
+
+it.each([
+  { shown: 'ru', header: 'ru' },
+  { shown: 'zhTW', header: 'zh-TW' },
+])('requests emails in the $shown language on screen', async (scenario) => {
+  const originalLanguage = i18n.language
+  const originalAdapter = api.defaults.adapter
+  i18n.addResourceBundle(scenario.shown, 'translation', {})
+  await i18n.changeLanguage(scenario.shown)
+  const languages: unknown[] = []
+  api.defaults.adapter = async (config) => {
+    languages.push(config.headers.get('Accept-Language'))
+    return { data: {}, status: 200, statusText: 'OK', headers: {}, config }
+  }
+  try {
+    await api.get('/api/reset_password')
+    expect(languages).toEqual([scenario.header])
+  } finally {
+    api.defaults.adapter = originalAdapter
+    await i18n.changeLanguage(originalLanguage)
+  }
+})
