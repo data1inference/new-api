@@ -29,6 +29,9 @@ export const INTERFACE_LANGUAGE_OPTIONS = [
 export type InterfaceLanguageCode =
   (typeof INTERFACE_LANGUAGE_OPTIONS)[number]['code']
 
+/** Shown until a visitor picks a language or signs in with a saved one. */
+export const DEFAULT_INTERFACE_LANGUAGE: InterfaceLanguageCode = 'ru'
+
 export function normalizeInterfaceLanguage(value?: string | null): string {
   if (!value) return 'en'
 

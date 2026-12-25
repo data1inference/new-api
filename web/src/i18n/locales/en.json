@@ -7003,6 +7003,7 @@
     "Too many login sessions were created recently. Please wait for the rolling window to pass, then try again.": "Too many login sessions were created recently. Please wait for the rolling window to pass, then try again.",
     "Too many login attempts. Please try again in {{minutes}} min.": "Too many login attempts. Please try again in {{minutes}} min.",
     "Too many requests": "Too many requests",
+    "Too many requests. Please try again in {{minutes}} min.": "Too many requests. Please try again in {{minutes}} min.",
     "Took {{ms}} ms": "Took {{ms}} ms",
     "Tool / function declarations the model may call": "Tool / function declarations the model may call",
     "Tool identifier": "Tool identifier",

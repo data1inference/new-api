@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { convertDetectedLanguage } from './languages'
 
@@ -46,4 +46,35 @@ describe('convertDetectedLanguage', () => {
     expect(convertDetectedLanguage('fr-FR')).toBe('fr-FR')
     expect(convertDetectedLanguage('ja')).toBe('ja')
   })
+})
+
+describe('first language of a visitor', () => {
+  afterEach(() => {
+    localStorage.removeItem('i18nextLng')
+    vi.doUnmock('i18next')
+    vi.restoreAllMocks()
+    vi.resetModules()
+  })
+
+  test.each([
+    { stored: null, browser: 'en-US', expected: 'ru' },
+    { stored: null, browser: 'be-BY', expected: 'ru' },
+    { stored: 'en', browser: 'ru-RU', expected: 'en' },
+    { stored: 'zhTW', browser: 'ru-RU', expected: 'zhTW' },
+  ])(
+    'stored $stored with a $browser browser starts in $expected',
+    async ({ stored, browser, expected }) => {
+      vi.spyOn(navigator, 'languages', 'get').mockReturnValue([browser])
+      if (stored) localStorage.setItem('i18nextLng', stored)
+      vi.resetModules()
+      // The shared instance is already initialized by the test setup.
+      vi.doMock('i18next', async (importOriginal) => {
+        const { default: shared } =
+          await importOriginal<typeof import('i18next')>()
+        return { default: shared.createInstance() }
+      })
+      const { default: i18n } = await import('./config')
+      expect(i18n.resolvedLanguage).toBe(expected)
+    }
+  )
 })

@@ -20,7 +20,10 @@ import i18n from 'i18next'
 import LanguageDetector from 'i18next-browser-languagedetector'
 import { initReactI18next } from 'react-i18next'
 
-import { convertDetectedLanguage } from './languages'
+import {
+  convertDetectedLanguage,
+  DEFAULT_INTERFACE_LANGUAGE,
+} from './languages'
 import en from './locales/en.json'
 import fr from './locales/fr.json'
 import ja from './locales/ja.json'
@@ -39,8 +42,14 @@ export const resources = {
   zhTW,
 } as const
 
+const languageDetector = new LanguageDetector()
+languageDetector.addDetector({
+  name: 'defaultLanguage',
+  lookup: () => DEFAULT_INTERFACE_LANGUAGE,
+})
+
 i18n
-  .use(LanguageDetector)
+  .use(languageDetector)
   .use(initReactI18next)
   .init({
     resources,
@@ -53,10 +62,12 @@ i18n
       escapeValue: false, // not needed for react as it escapes by default
     },
     detection: {
-      order: ['localStorage', 'navigator'],
+      // The browser language is ignored on purpose: many visitors from Belarus
+      // use an English or Belarusian browser and still expect Russian.
+      order: ['localStorage', 'defaultLanguage'],
       caches: ['localStorage'],
-      // Browsers report `zh-CN`/`zh-TW`/`zh`; map them onto our `zhCN`/`zhTW`
-      // codes (non-Chinese codes pass through for normal supportedLngs matching).
+      // Older visits may have stored `zh-CN`/`zh-TW`/`zh`; map them onto our
+      // `zhCN`/`zhTW` codes.
       convertDetectedLanguage,
     },
   })
