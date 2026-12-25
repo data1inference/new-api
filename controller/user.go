@@ -83,26 +83,39 @@ func Login(c *gin.Context) {
 			return
 		}
 	}
-	if username == "" || password == "" {
+	if strings.TrimSpace(username) == "" || password == "" {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	user := model.User{
-		Username: username,
-		Password: password,
-	}
-	err = user.ValidateAndFill()
-	if err != nil {
-		switch {
-		case errors.Is(err, model.ErrDatabase):
-			common.SysLog(common.LogText("Login database error for user %s: %v", username, err))
-			common.ApiErrorT(c, "Database error, please contact the administrator")
-		case errors.Is(err, model.ErrUserEmptyCredentials):
-			common.ApiErrorT(c, "Invalid parameters")
-		default:
-			common.ApiErrorT(c, "Username or password is incorrect, or user has been banned")
-		}
+	user := model.User{}
+	if err = user.FillByLoginName(username); err != nil {
+		common.SysLog(common.LogText("Login database error for user %s: %v", username, err))
+		common.ApiErrorT(c, "Database error, please contact the administrator")
 		return
+	}
+
+	// Count the attempt before checking the password, so parallel guesses cannot
+	// pass the limit. A correct password clears the count.
+	account := service.LoginAttemptAccount(user.Id, username)
+	retryAfter, err := service.ReserveLoginAttempt(c.Request.Context(), account)
+	if err != nil {
+		common.SysError(common.LogText("Login attempt check failed: %v", err))
+		common.ApiErrorStatus(c, http.StatusInternalServerError, common.NewMessage("Database error, please contact the administrator"))
+		return
+	}
+	if retryAfter > 0 {
+		common.SysLog(common.LogText("Login blocked, too many wrong passwords: user_id=%d ip=%s", user.Id, c.ClientIP()))
+		c.Header("Retry-After", strconv.FormatInt(retryAfter, 10))
+		common.ApiErrorStatus(c, http.StatusTooManyRequests, common.NewMessage("Too many login attempts. Please try again in {{minutes}} min.", map[string]any{"minutes": (retryAfter + 59) / 60}))
+		return
+	}
+	if err = user.ValidateLoginPassword(password); err != nil {
+		common.SysLog(common.LogText("Login failed: user_id=%d ip=%s", user.Id, c.ClientIP()))
+		common.ApiErrorT(c, "Username or password is incorrect, or user has been banned")
+		return
+	}
+	if err = service.ClearLoginAttempts(c.Request.Context(), account); err != nil {
+		common.SysError(common.LogText("Login attempt reset failed: %v", err))
 	}
 
 	setupLogin(&user, nil, c)

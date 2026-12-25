@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
@@ -1064,27 +1065,50 @@ func (user *User) ValidateAndFill() (err error) {
 	// that means if your field's value is 0, '', false or other zero values,
 	// it won't be used to build query conditions
 	password := user.Password
-	username := strings.TrimSpace(user.Username)
-	if username == "" || password == "" {
+	if strings.TrimSpace(user.Username) == "" || password == "" {
 		return ErrUserEmptyCredentials
 	}
+	if err := user.FillByLoginName(user.Username); err != nil {
+		return err
+	}
+	return user.ValidateLoginPassword(password)
+}
+
+// FillByLoginName loads the account that a username or email refers to. The ID
+// stays zero when there is no such account, so callers can treat unknown and
+// existing accounts alike; only database failures are returned.
+func (user *User) FillByLoginName(name string) error {
+	name = strings.TrimSpace(name)
+	user.Password = ""
 	// Preserve username lookup semantics; email must identify one exact account.
-	err = DB.Where("username = ?", username).First(user).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) && strings.Contains(username, "@") {
-		user.Email = username
+	err := DB.Where("username = ?", name).First(user).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) && strings.Contains(name, "@") {
+		user.Email = name
 		err = user.FillUserByEmail()
 	}
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) || errors.Is(err, ErrEmailNotFound) || errors.Is(err, ErrEmailAmbiguous) {
-			return ErrInvalidCredentials
-		}
-		return fmt.Errorf("%w: %v", ErrDatabase, err)
+	if err == nil || errors.Is(err, gorm.ErrRecordNotFound) || errors.Is(err, ErrEmailNotFound) || errors.Is(err, ErrEmailAmbiguous) {
+		return nil
 	}
-	if user.Password == "" {
+	return fmt.Errorf("%w: %v", ErrDatabase, err)
+}
+
+var absentPasswordHash = sync.OnceValues(func() (string, error) {
+	return common.HashAccountPassword("no account has this password")
+})
+
+// ValidateLoginPassword checks the password of a user loaded by FillByLoginName.
+// An account that is missing or has no password still costs one hash comparison,
+// so response times do not reveal which accounts exist.
+func (user *User) ValidateLoginPassword(password string) error {
+	if user.Id == 0 || user.Password == "" {
+		hash, err := absentPasswordHash()
+		if err != nil {
+			return err
+		}
+		common.ValidatePasswordAndHash(password, hash)
 		return ErrInvalidCredentials
 	}
-	okay := common.ValidatePasswordAndHash(password, user.Password)
-	if !okay || user.Status != common.UserStatusEnabled {
+	if !common.ValidatePasswordAndHash(password, user.Password) || user.Status != common.UserStatusEnabled {
 		return ErrInvalidCredentials
 	}
 	return nil

@@ -15,8 +15,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/textproto"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -28,7 +30,9 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/system_setting"
+	"github.com/alicebob/miniredis/v2"
 	"github.com/gin-gonic/gin"
+	"github.com/go-redis/redis/v8"
 	"github.com/pquerna/otp/totp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -904,5 +908,111 @@ func TestSecurityAccountUnbindPreservesUsableLoginMethod(t *testing.T) {
 				require.NoError(t, model.DB.Where("user_id = ? AND provider_id = ?", user.Id, 31).First(&binding).Error)
 			}
 		})
+	}
+}
+
+func TestSecurityAccountLoginFailureLimit(t *testing.T) {
+	previousNum, previousDuration := common.LoginFailureLimitNum, common.LoginFailureLimitDuration
+	previousPasswordLogin := common.PasswordLoginEnabled
+	t.Cleanup(func() {
+		common.LoginFailureLimitNum, common.LoginFailureLimitDuration = previousNum, previousDuration
+		common.PasswordLoginEnabled = previousPasswordLogin
+	})
+	const (
+		wrongPassword = "Username or password is incorrect"
+		correct       = "enrollment-password"
+	)
+
+	for _, store := range []string{"redis", "memory"} {
+		t.Run(store, func(t *testing.T) {
+			user, _ := setupSecurityEnrollmentTest(t)
+			require.NoError(t, model.DB.Model(user).Update("email", "owner@example.com").Error)
+			common.PasswordLoginEnabled = true
+			common.LoginFailureLimitNum, common.LoginFailureLimitDuration = 3, 900
+			account := service.LoginAttemptAccount(user.Id, user.Username)
+			var redisServer *miniredis.Miniredis
+			if store == "redis" {
+				redisServer = miniredis.RunT(t)
+				previousClient := common.RDB
+				common.RDB, common.RedisEnabled = redis.NewClient(&redis.Options{Addr: redisServer.Addr()}), true
+				t.Cleanup(func() {
+					_ = common.RDB.Close()
+					common.RDB, common.RedisEnabled = previousClient, false
+				})
+			}
+			t.Cleanup(func() { _ = service.ClearLoginAttempts(t.Context(), account) })
+			login := func(name, password string) *httptest.ResponseRecorder {
+				body, err := common.Marshal(LoginRequest{Username: name, Password: password})
+				require.NoError(t, err)
+				return securityEnrollmentRequest(http.MethodPost, "/api/user/login", string(body), "", service.AuthIdentity{}, Login)
+			}
+
+			// A correct password clears earlier mistakes.
+			for range 2 {
+				assert.Contains(t, login(user.Username, "wrong").Body.String(), wrongPassword)
+			}
+			require.Contains(t, login(user.Username, correct).Body.String(), `"success":true`)
+
+			// Username and any spelling of the email count towards one account.
+			for _, name := range []string{user.Username, "owner@example.com", "OWNER@Example.com"} {
+				response := login(name, "wrong")
+				assert.Equal(t, http.StatusOK, response.Code)
+				assert.Contains(t, response.Body.String(), wrongPassword)
+			}
+			blocked := login(user.Username, correct)
+			assert.Equal(t, http.StatusTooManyRequests, blocked.Code, "a paused account must refuse even the correct password")
+			assert.Equal(t, http.StatusTooManyRequests, login("owner@example.com", correct).Code)
+			retryAfter, err := strconv.Atoi(blocked.Header().Get("Retry-After"))
+			require.NoError(t, err)
+			assert.InDelta(t, 900, retryAfter, 2)
+
+			// An unknown account answers exactly like an existing one.
+			unknown := "unknown-" + store
+			for range 3 {
+				assert.Contains(t, login(unknown, "wrong").Body.String(), wrongPassword)
+			}
+			unknownBlocked := login(unknown, "wrong")
+			assert.Equal(t, blocked.Code, unknownBlocked.Code)
+			assert.JSONEq(t, blocked.Body.String(), unknownBlocked.Body.String())
+
+			if redisServer != nil {
+				for _, key := range redisServer.Keys() {
+					assert.NotContains(t, key, unknown, "typed names must not be stored in clear text")
+				}
+				redisServer.FastForward(900 * time.Second)
+				require.Contains(t, login(user.Username, correct).Body.String(), `"success":true`, "the pause must end by itself")
+				return
+			}
+			require.NoError(t, service.ClearLoginAttempts(t.Context(), account))
+			require.Contains(t, login(user.Username, correct).Body.String(), `"success":true`)
+		})
+	}
+}
+
+func TestSecurityAccountParallelGuessesStayWithinLimit(t *testing.T) {
+	redisServer := miniredis.RunT(t)
+	previousClient, previousEnabled := common.RDB, common.RedisEnabled
+	client := redis.NewClient(&redis.Options{Addr: redisServer.Addr()})
+	common.RDB = client
+	t.Cleanup(func() {
+		_ = client.Close()
+		common.RDB, common.RedisEnabled = previousClient, previousEnabled
+	})
+	for _, redisEnabled := range []bool{true, false} {
+		common.RedisEnabled = redisEnabled
+		account := service.LoginAttemptAccount(0, "parallel-guess")
+		var allowed atomic.Int64
+		var waitGroup sync.WaitGroup
+		for range common.LoginFailureLimitNum * 3 {
+			waitGroup.Go(func() {
+				retryAfter, err := service.ReserveLoginAttempt(t.Context(), account)
+				if assert.NoError(t, err) && retryAfter == 0 {
+					allowed.Add(1)
+				}
+			})
+		}
+		waitGroup.Wait()
+		assert.EqualValues(t, common.LoginFailureLimitNum, allowed.Load(), "redis=%v", redisEnabled)
+		require.NoError(t, service.ClearLoginAttempts(t.Context(), account))
 	}
 }

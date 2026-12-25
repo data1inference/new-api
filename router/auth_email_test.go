@@ -4,6 +4,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/QuantumNous/new-api/controller"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gin-gonic/gin"
 	"github.com/go-redis/redis/v8"
@@ -161,4 +163,71 @@ func TestPublicEmailDeliveryRequiresEnabledFlowAndTurnstile(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestLoginSessionAndPaymentLimitsAreIndependent(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	setupRelayRouterTestDB(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.UserAccessToken{}, &model.AuditLog{}))
+
+	previousRedis, previousRDB := common.RedisEnabled, common.RDB
+	previousEnable, previousNum, previousDuration := common.CriticalRateLimitEnable, common.CriticalRateLimitNum, common.CriticalRateLimitDuration
+	previousSession, previousSessionDuration := common.SessionRateLimitNum, common.SessionRateLimitDuration
+	server := miniredis.RunT(t)
+	client := redis.NewClient(&redis.Options{Addr: server.Addr()})
+	t.Cleanup(func() {
+		common.RedisEnabled, common.RDB = previousRedis, previousRDB
+		common.CriticalRateLimitEnable, common.CriticalRateLimitNum, common.CriticalRateLimitDuration = previousEnable, previousNum, previousDuration
+		common.SessionRateLimitNum, common.SessionRateLimitDuration = previousSession, previousSessionDuration
+		_ = client.Close()
+	})
+	common.RedisEnabled, common.RDB = true, client
+	common.CriticalRateLimitEnable, common.CriticalRateLimitNum, common.CriticalRateLimitDuration = true, 2, 60
+	common.SessionRateLimitNum, common.SessionRateLimitDuration = 4, 60
+	engine := gin.New()
+	SetApiRouter(engine)
+
+	var tokens []string
+	for i := range 2 {
+		name := "payer" + strconv.Itoa(i)
+		user := model.User{Username: name, AffCode: name, Role: common.RoleCommonUser, Group: "default", Status: common.UserStatusEnabled}
+		require.NoError(t, model.DB.Create(&user).Error)
+		suffix, err := common.GenerateRandomCharsKey(43)
+		require.NoError(t, err)
+		raw := model.AccessTokenPrefix + suffix
+		token := model.UserAccessToken{Name: name, TokenHash: model.AccessTokenFingerprint(raw), TokenHint: model.AccessTokenHint(raw)}
+		require.NoError(t, token.SetScopes([]string{"wallet:write"}))
+		require.NoError(t, model.CreateUserAccessToken(user.Id, &token, service.AccessTokenMaxPerUser))
+		tokens = append(tokens, raw)
+	}
+	// post sends every request from the same client address.
+	post := func(path, token string) int {
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader("{"))
+		req.Header.Set("Content-Type", "application/json")
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, req)
+		return rec.Code
+	}
+
+	for range 2 {
+		assert.NotEqual(t, http.StatusTooManyRequests, post("/api/user/login", ""))
+	}
+	require.Equal(t, http.StatusTooManyRequests, post("/api/user/login", ""))
+
+	// An exhausted login limit leaves sessions usable; refresh and logout share a limit.
+	for _, path := range []string{"/api/user/auth/refresh", "/api/user/auth/refresh", "/api/user/auth/logout", "/api/user/auth/logout"} {
+		assert.NotEqual(t, http.StatusTooManyRequests, post(path, ""), path)
+	}
+	assert.Equal(t, http.StatusTooManyRequests, post("/api/user/auth/refresh", ""))
+	assert.Equal(t, http.StatusTooManyRequests, post("/api/user/auth/logout", ""))
+
+	// Payments count per customer, across payment methods.
+	for _, path := range []string{"/api/user/topup", "/api/user/pay"} {
+		assert.Equal(t, http.StatusOK, post(path, tokens[0]), path)
+	}
+	assert.Equal(t, http.StatusTooManyRequests, post("/api/user/stripe/pay", tokens[0]))
+	assert.Equal(t, http.StatusOK, post("/api/user/topup", tokens[1]), "one customer must not block another at the same address")
 }

@@ -210,6 +210,15 @@ func CriticalRateLimit() func(c *gin.Context) {
 	return defNext
 }
 
+// SessionRateLimit limits session refresh and logout per IP. It shares the
+// critical limiter's enable switch but not its counter.
+func SessionRateLimit() func(c *gin.Context) {
+	if common.CriticalRateLimitEnable {
+		return rateLimitFactory(common.SessionRateLimitNum, common.SessionRateLimitDuration, "SS")
+	}
+	return defNext
+}
+
 func UserCriticalRateLimit(scope string) func(c *gin.Context) {
 	if !common.CriticalRateLimitEnable {
 		return defNext
