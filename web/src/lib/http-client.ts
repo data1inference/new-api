@@ -17,8 +17,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import axios, { type AxiosRequestConfig } from 'axios'
-import { t } from 'i18next'
+import i18next, { t } from 'i18next'
 
+import { toIntlLocale } from '@/i18n/languages'
 import {
   applyAuthRotation,
   clearAuthentication,
@@ -145,6 +146,10 @@ api.interceptors.response.use(
 )
 
 api.interceptors.request.use(async (config) => {
+  // Emails the server sends for this request follow the language on screen,
+  // which can differ from the browser language.
+  const language = toIntlLocale(i18next.resolvedLanguage || i18next.language)
+  if (language) config.headers.set('Accept-Language', language)
   if (config.singleUseAuthorization || config.headers.has('X-Security-Proof')) {
     // Refresh before spending a proof/flow, never by replaying its request.
     config.skipAuthRefresh = true

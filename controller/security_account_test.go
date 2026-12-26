@@ -724,6 +724,7 @@ func TestSecurityAccountMailsFollowTheOwnersLanguage(t *testing.T) {
 		name, saved, acceptLanguage, receiver, want string
 	}{
 		{"request language when none is saved", "", "zh-TW", "tw@example.com", "您的帳戶安全設定有變動：已綁定登入帳號 &lt;b&gt;Corp&lt;/b&gt;。"},
+		{"Russian request", "", "ru", "ru@example.com", "Изменены настройки безопасности вашего аккаунта. Событие: привязан способ входа &lt;b&gt;Corp&lt;/b&gt;."},
 		{"saved language over the request", "en", "zh-CN", "en@example.com", "Your account security settings have changed: Login account linked: &lt;b&gt;Corp&lt;/b&gt;."},
 		{"default language when neither states one", "", "", "default@example.com", "Your account security settings have changed: Login account linked: &lt;b&gt;Corp&lt;/b&gt;."},
 	} {
