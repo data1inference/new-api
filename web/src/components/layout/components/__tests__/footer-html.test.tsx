@@ -42,12 +42,28 @@ afterEach(() => {
 })
 
 describe('custom footer HTML', () => {
+  test('custom footer text keeps the brand logo and the project attribution link', () => {
+    renderFooterWithHtml('Company name')
+
+    expect(
+      document.querySelector('footer img[alt="DATA ONE INFERENCE"]')
+    ).not.toBeNull()
+    expect(document.querySelector('.custom-footer')).toHaveTextContent(
+      'Company name'
+    )
+    expect(
+      document.querySelector(
+        'footer a[href="https://github.com/QuantumNous/new-api"]'
+      )
+    ).not.toBeNull()
+  })
+
   test('footer HTML with an inline event handler renders without the handler', () => {
     renderFooterWithHtml(
       '<a href="https://example.com">Support</a><img src="x" onerror="alert(1)">'
     )
 
-    expect(document.querySelector('footer img')).not.toBeNull()
+    expect(document.querySelector('footer .custom-footer img')).not.toBeNull()
     expect(document.querySelector('footer [onerror]')).toBeNull()
   })
 
