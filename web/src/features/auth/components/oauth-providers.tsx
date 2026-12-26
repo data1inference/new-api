@@ -22,9 +22,11 @@ import { useTranslation } from 'react-i18next'
 import {
   IconDiscord,
   IconGithub,
+  IconGoogle,
   IconLinuxDo,
   IconTelegram,
   IconWeChat,
+  IconYandex,
 } from '@/assets/brand-icons'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -47,6 +49,20 @@ type ProviderButton = {
   onClick: () => void
   icon?: ReactNode
   disabled?: boolean
+}
+
+const CUSTOM_PROVIDER_ICONS: Partial<Record<string, ReactNode>> = {
+  google: <IconGoogle className='h-4 w-4' />,
+  yandex: <IconYandex className='h-4 w-4' />,
+}
+
+// Buttons shown first, in this order. The server returns custom providers in
+// no fixed order, so the rest are sorted by slug to keep the page stable.
+const PRIORITY_PROVIDER_KEYS = ['custom-google', 'github', 'custom-yandex']
+
+function getProviderRank(key: string): number {
+  const index = PRIORITY_PROVIDER_KEYS.indexOf(key)
+  return index === -1 ? PRIORITY_PROVIDER_KEYS.length : index
 }
 
 export function OAuthProviders({
@@ -131,18 +147,23 @@ export function OAuthProviders({
   }
 
   // Custom OAuth providers
-  const customProviders = status?.custom_oauth_providers
-  if (customProviders && customProviders.length > 0) {
-    for (const provider of customProviders) {
-      providerButtons.push({
-        key: `custom-${provider.slug}`,
-        label: t('Continue with {{name}}', { name: provider.name }),
-        onClick: () => handleCustomOAuthLogin(provider),
-      })
-    }
+  const customProviders = [...(status?.custom_oauth_providers ?? [])].sort(
+    (a, b) => a.slug.localeCompare(b.slug)
+  )
+  for (const provider of customProviders) {
+    providerButtons.push({
+      key: `custom-${provider.slug}`,
+      label: t('Continue with {{name}}', { name: provider.name }),
+      onClick: () => handleCustomOAuthLogin(provider),
+      icon: CUSTOM_PROVIDER_ICONS[provider.slug],
+    })
   }
 
   if (providerButtons.length === 0) return null
+
+  const orderedButtons = [...providerButtons].sort(
+    (a, b) => getProviderRank(a.key) - getProviderRank(b.key)
+  )
 
   return (
     <div className={cn('space-y-3', className)}>
@@ -158,7 +179,7 @@ export function OAuthProviders({
       </div>
 
       <div className='flex flex-col gap-2'>
-        {providerButtons.map(
+        {orderedButtons.map(
           ({ key, label, onClick, icon, disabled: extraDisabled }) => (
             <Button
               key={key}
