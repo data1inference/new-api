@@ -211,7 +211,7 @@ export function HistoryLogCleanup() {
           {t('Clean history logs')}
         </h4>
         <p className='text-muted-foreground mt-1 text-xs'>
-          {t('Remove all log entries created before the selected timestamp.')}
+          {t('Remove usage, error, and refund records created before the selected timestamp. Top-ups, bonuses, the unfinished month, and accounts on legal hold are kept. Monthly totals per customer are saved first.')}
         </p>
       </div>
       <DateTimePicker value={purgeDate} onChange={setPurgeDate} />
@@ -267,7 +267,7 @@ export function HistoryLogCleanup() {
             <AlertDialogDescription>
               {formattedPurgeDate
                 ? t(
-                    'This will permanently remove all log entries created before {{date}}.',
+                    'This will permanently remove usage, error, and refund records created before {{date}}.',
                     { date: formattedPurgeDate }
                   )
                 : t(

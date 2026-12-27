@@ -162,6 +162,7 @@ func initUserSessionSettings() {
 
 	DeletedAccountRetentionMonths = positiveUserSessionEnv("DELETED_ACCOUNT_RETENTION_MONTHS", DefaultDeletedAccountRetentionMonths)
 	PersonalAuditLogRetentionMonths = positiveUserSessionEnv("PERSONAL_AUDIT_LOG_RETENTION_MONTHS", DefaultPersonalAuditLogRetentionMonths)
+	UsageRecordRetentionMonths = positiveUserSessionEnv("USAGE_RECORD_RETENTION_MONTHS", DefaultUsageRecordRetentionMonths)
 
 	const secondsPerDay = 24 * 60 * 60
 	if int64(UserSessionRevokedRetentionDays) > math.MaxInt64/secondsPerDay {
