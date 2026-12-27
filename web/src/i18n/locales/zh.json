@@ -7858,9 +7858,6 @@
     "You can give consent from the age of 16. For anyone younger, a legal representative gives it.": "You can give consent from the age of 16. For anyone younger, a legal representative gives it.",
     "I consent to the transfer of my IP address and browser data to Cloudflare, Inc. (USA) for protection against bots.": "I consent to the transfer of my IP address and browser data to Cloudflare, Inc. (USA) for protection against bots.",
     "I consent to the transfer of my IP address, browser data, and the fact that I sign in to the portal to Google LLC or GitHub, Inc. (USA) if I choose to sign in through that company.": "I consent to the transfer of my IP address, browser data, and the fact that I sign in to the portal to Google LLC or GitHub, Inc. (USA) if I choose to sign in through that company.",
-    "The risks are the same as stated above.": "The risks are the same as stated above.",
-    "Risks: the USA has no equivalent personal data safeguards and no independent supervisory authority, and government bodies may gain access to the data.": "Risks: the USA has no equivalent personal data safeguards and no independent supervisory authority, and government bodies may gain access to the data.",
-    "More about this consent and your rights": "More about this consent and your rights",
     "Consent to data transfer to the USA": "Consent to data transfer to the USA",
     "Personal data processing policy": "Personal data processing policy",
     "Without consent, password sign-in is unavailable. You can sign in through Yandex or write to sales@data1.by.": "Without consent, password sign-in is unavailable. You can sign in through Yandex or write to sales@data1.by.",
@@ -7869,6 +7866,7 @@
     "Without consent, Google and GitHub cannot be linked or used to confirm your identity.": "Without consent, Google and GitHub cannot be linked or used to confirm your identity.",
     "Without consent, daily check-in is unavailable.": "Without consent, daily check-in is unavailable.",
     "Please give your consent to the data transfer first": "Please give your consent to the data transfer first",
-    "The consent text has changed. Please refresh the page": "The consent text has changed. Please refresh the page"
+    "The consent text has changed. Please refresh the page": "The consent text has changed. Please refresh the page",
+    "More about the risks, this consent, and your rights": "More about the risks, this consent, and your rights"
   }
 }

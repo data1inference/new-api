@@ -151,7 +151,7 @@ it('stays closed when the consent cannot be saved', async () => {
 it('explains the terms and rights before consent', async () => {
   renderSignIn()
   const [details] = await screen.findAllByRole('button', {
-    name: 'More about this consent and your rights',
+    name: 'More about the risks, this consent, and your rights',
   })
   await userEvent.click(details)
   const dialog = await screen.findByRole('dialog')

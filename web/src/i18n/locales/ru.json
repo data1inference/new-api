@@ -7858,9 +7858,6 @@
     "You can give consent from the age of 16. For anyone younger, a legal representative gives it.": "Согласие можно дать с 16 лет. За тех, кто младше, его даёт законный представитель.",
     "I consent to the transfer of my IP address and browser data to Cloudflare, Inc. (USA) for protection against bots.": "Согласен(-на) на передачу моего IP-адреса и данных браузера компании Cloudflare, Inc. (США) для защиты от ботов.",
     "I consent to the transfer of my IP address, browser data, and the fact that I sign in to the portal to Google LLC or GitHub, Inc. (USA) if I choose to sign in through that company.": "Согласен(-на) на передачу моего IP-адреса, данных браузера и сведений о входе на портал компании Google LLC или GitHub, Inc. (США), если я выберу вход через неё.",
-    "The risks are the same as stated above.": "Риски те же, что указаны выше.",
-    "Risks: the USA has no equivalent personal data safeguards and no independent supervisory authority, and government bodies may gain access to the data.": "Риски: в США нет равнозначных гарантий защиты персональных данных и независимого надзорного органа, доступ к данным могут получить госорганы.",
-    "More about this consent and your rights": "Подробнее о согласии и ваших правах",
     "Consent to data transfer to the USA": "Согласие на передачу данных в США",
     "Personal data processing policy": "Политика обработки персональных данных",
     "Without consent, password sign-in is unavailable. You can sign in through Yandex or write to sales@data1.by.": "Без согласия вход по паролю недоступен. Можно войти через Яндекс или написать на sales@data1.by.",
@@ -7869,6 +7866,7 @@
     "Without consent, Google and GitHub cannot be linked or used to confirm your identity.": "Без согласия нельзя привязать Google и GitHub и подтверждать через них личность.",
     "Without consent, daily check-in is unavailable.": "Без согласия ежедневная отметка недоступна.",
     "Please give your consent to the data transfer first": "Сначала дайте согласие на передачу данных",
-    "The consent text has changed. Please refresh the page": "Текст согласия изменился. Обновите страницу"
+    "The consent text has changed. Please refresh the page": "Текст согласия изменился. Обновите страницу",
+    "More about the risks, this consent, and your rights": "Подробнее о рисках, согласии и ваших правах"
   }
 }

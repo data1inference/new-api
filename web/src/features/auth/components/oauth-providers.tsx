@@ -44,7 +44,6 @@ type OAuthProvidersProps = {
   onWeChatLogin?: () => void
   isWeChatLoading?: boolean
   redirectTo?: string
-  risksShownAbove?: boolean
 }
 
 type ProviderButton = {
@@ -76,7 +75,6 @@ export function OAuthProviders({
   onWeChatLogin,
   isWeChatLoading = false,
   redirectTo,
-  risksShownAbove,
 }: OAuthProvidersProps) {
   const { t } = useTranslation()
   const {
@@ -199,7 +197,6 @@ export function OAuthProviders({
         <TransferConsent
           purpose='google_github'
           consent={transferConsent}
-          risksShownAbove={risksShownAbove}
           className='rounded-none'
         />
       )}

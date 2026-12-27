@@ -31,8 +31,6 @@ type TransferConsentProps = {
   consent: ReturnType<typeof useTransferConsent>
   /** What is unavailable without consent; hidden once consent is given. */
   refusalNote?: ReactNode
-  /** The risks are already shown by another consent block above this one. */
-  risksShownAbove?: boolean
   className?: string
 }
 
@@ -65,16 +63,7 @@ export function TransferConsent(props: TransferConsentProps) {
             : t(
                 'I consent to the transfer of my IP address, browser data, and the fact that I sign in to the portal to Google LLC or GitHub, Inc. (USA) if I choose to sign in through that company.'
               )}
-          {props.risksShownAbove &&
-            ` ${t('The risks are the same as stated above.')}`}
         </label>
-        {!props.risksShownAbove && (
-          <p className='text-muted-foreground'>
-            {t(
-              'Risks: the USA has no equivalent personal data safeguards and no independent supervisory authority, and government bodies may gain access to the data.'
-            )}
-          </p>
-        )}
         {!granted && props.refusalNote && (
           <p className='text-muted-foreground'>{props.refusalNote}</p>
         )}
@@ -83,7 +72,7 @@ export function TransferConsent(props: TransferConsentProps) {
           onClick={() => setDetailsOpen(true)}
           className='text-start underline underline-offset-4'
         >
-          {t('More about this consent and your rights')}
+          {t('More about the risks, this consent, and your rights')}
         </button>
       </div>
       <TransferConsentDialog open={detailsOpen} onOpenChange={setDetailsOpen} />
