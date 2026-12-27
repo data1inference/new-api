@@ -39,6 +39,11 @@ import type { SystemStatus } from '../types'
 async function renderAuthPage(page: typeof SignUp, status: SystemStatus) {
   const client = new QueryClient()
   client.setQueryData(STATUS_QUERY_KEY, status)
+  // These cases start after the visitor has agreed to the transfer to the USA.
+  client.setQueryData(['transfer-consent'], {
+    cloudflare: true,
+    google_github: true,
+  })
   const router = createRouter({
     routeTree: createRootRoute({ component: page }),
     history: createMemoryHistory({ initialEntries: ['/'] }),

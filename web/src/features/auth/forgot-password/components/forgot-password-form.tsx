@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { sendPasswordResetEmail } from '@/features/auth/api'
+import { TransferConsent } from '@/features/auth/components/transfer-consent'
 import {
   forgotPasswordFormSchema,
   PASSWORD_RESET_COUNTDOWN,
@@ -56,6 +57,8 @@ export function ForgotPasswordForm({
 
   const {
     isTurnstileEnabled,
+    showTurnstile,
+    transferConsent,
     turnstileReady,
     turnstileWidgetKey,
     turnstileProps,
@@ -114,16 +117,31 @@ export function ForgotPasswordForm({
             <FormItem>
               <FormLabel>{t('Email')}</FormLabel>
               <FormControl>
-                <Input placeholder={t('name@example.com')} {...field} />
+                <Input
+                  placeholder={t('name@example.com')}
+                  className='h-12 rounded-none'
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
           )}
         />
 
+        {isTurnstileEnabled && (
+          <TransferConsent
+            purpose='cloudflare'
+            consent={transferConsent}
+            refusalNote={t(
+              'Without consent, password recovery is unavailable. You can write to sales@data1.by.'
+            )}
+            className='mt-2 rounded-none'
+          />
+        )}
+
         <Button
           type='submit'
-          className='mt-2'
+          className='mt-2 h-12 rounded-none'
           disabled={isLoading || isActive || !turnstileReady}
         >
           {isActive
@@ -132,8 +150,8 @@ export function ForgotPasswordForm({
           {isLoading ? <Loader2 className='animate-spin' /> : <ArrowRight />}
         </Button>
 
-        {isTurnstileEnabled && (
-          <div className='mt-2'>
+        {showTurnstile && (
+          <div className='mt-2 flex justify-center max-sm:-mx-2'>
             <Turnstile key={turnstileWidgetKey} {...turnstileProps} />
           </div>
         )}

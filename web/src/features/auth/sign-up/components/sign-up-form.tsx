@@ -46,6 +46,7 @@ import { Label } from '@/components/ui/label'
 import { register, wechatLoginByCode } from '@/features/auth/api'
 import { LegalConsent } from '@/features/auth/components/legal-consent'
 import { OAuthProviders } from '@/features/auth/components/oauth-providers'
+import { TransferConsent } from '@/features/auth/components/transfer-consent'
 import { registerFormSchema } from '@/features/auth/constants'
 import { useAuthRedirect } from '@/features/auth/hooks/use-auth-redirect'
 import { useEmailVerification } from '@/features/auth/hooks/use-email-verification'
@@ -76,6 +77,8 @@ export function SignUpForm({
   const { status } = useStatus()
   const {
     isTurnstileEnabled,
+    showTurnstile,
+    transferConsent,
     turnstileReady,
     turnstileWidgetKey,
     turnstileProps,
@@ -280,7 +283,11 @@ export function SignUpForm({
             <FormItem>
               <FormLabel>{t('Username')}</FormLabel>
               <FormControl>
-                <Input placeholder={t('Enter your username')} {...field} />
+                <Input
+                  placeholder={t('Enter your username')}
+                  className='h-12 rounded-none'
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -298,6 +305,7 @@ export function SignUpForm({
                 <PasswordInput
                   placeholder={t('Enter password (8–128 characters)')}
                   autoComplete='new-password'
+                  className='[&_input]:h-12 [&_input]:rounded-none'
                   {...field}
                 />
               </FormControl>
@@ -321,6 +329,7 @@ export function SignUpForm({
                 <PasswordInput
                   placeholder={t('Confirm password')}
                   autoComplete='new-password'
+                  className='[&_input]:h-12 [&_input]:rounded-none'
                   {...field}
                 />
               </FormControl>
@@ -351,6 +360,7 @@ export function SignUpForm({
                     <Input
                       placeholder={t('name@example.com')}
                       type='email'
+                      className='h-12 rounded-none'
                       {...field}
                     />
                   </FormControl>
@@ -364,6 +374,7 @@ export function SignUpForm({
               <div className='flex-1'>
                 <Input
                   placeholder={t('Verification code')}
+                  className='h-12 rounded-none'
                   value={verificationCode}
                   onChange={(e) => setVerificationCode(e.target.value)}
                 />
@@ -371,6 +382,7 @@ export function SignUpForm({
               <Button
                 variant='outline'
                 type='button'
+                className='h-12 rounded-none'
                 disabled={
                   isLoading ||
                   isSendingCode ||
@@ -386,9 +398,20 @@ export function SignUpForm({
           </>
         )}
 
-        {/* Turnstile */}
         {isTurnstileEnabled && (
-          <div className='mt-2'>
+          <TransferConsent
+            purpose='cloudflare'
+            consent={transferConsent}
+            refusalNote={t(
+              'Without consent, registration with a password is unavailable. You can register through Yandex or write to sales@data1.by.'
+            )}
+            className='rounded-none'
+          />
+        )}
+
+        {/* Turnstile */}
+        {showTurnstile && (
+          <div className='mt-2 flex justify-center max-sm:-mx-2'>
             <Turnstile key={turnstileWidgetKey} {...turnstileProps} />
           </div>
         )}
@@ -425,7 +448,7 @@ export function SignUpForm({
         {passwordRegisterEnabled && (
           <Button
             type='submit'
-            className='mt-2 w-full justify-center gap-2'
+            className='mt-2 h-12 w-full justify-center gap-2 rounded-none'
             disabled={
               isLoading ||
               isSendingCode ||

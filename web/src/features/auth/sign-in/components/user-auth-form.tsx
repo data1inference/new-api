@@ -42,6 +42,7 @@ import { Label } from '@/components/ui/label'
 import { login, wechatLoginByCode } from '@/features/auth/api'
 import { LegalConsent } from '@/features/auth/components/legal-consent'
 import { OAuthProviders } from '@/features/auth/components/oauth-providers'
+import { TransferConsent } from '@/features/auth/components/transfer-consent'
 import { loginFormSchema } from '@/features/auth/constants'
 import { useAuthRedirect } from '@/features/auth/hooks/use-auth-redirect'
 import { useTurnstile } from '@/features/auth/hooks/use-turnstile'
@@ -96,6 +97,8 @@ export function UserAuthForm({
       false) === true
   const {
     isTurnstileEnabled,
+    showTurnstile,
+    transferConsent,
     turnstileWidgetKey,
     turnstileProps,
     consumeTurnstileToken,
@@ -354,6 +357,7 @@ export function UserAuthForm({
                   <FormControl>
                     <Input
                       placeholder={t('Enter your username or email')}
+                      className='h-12 rounded-none'
                       {...field}
                     />
                   </FormControl>
@@ -372,6 +376,7 @@ export function UserAuthForm({
                   <FormControl>
                     <PasswordInput
                       placeholder={t('Enter password')}
+                      className='[&_input]:h-12 [&_input]:rounded-none'
                       {...field}
                     />
                   </FormControl>
@@ -386,19 +391,32 @@ export function UserAuthForm({
               )}
             />
 
+            {isTurnstileEnabled && (
+              <TransferConsent
+                purpose='cloudflare'
+                consent={transferConsent}
+                refusalNote={t(
+                  'Without consent, password sign-in is unavailable. You can sign in through Yandex or write to sales@data1.by.'
+                )}
+                className='rounded-none'
+              />
+            )}
+
             {/* Submit Button */}
             <Button
               type='submit'
-              className='mt-2 w-full justify-center gap-2'
-              disabled={isLoading}
+              className='mt-2 h-12 w-full justify-center gap-2 rounded-none'
+              disabled={
+                isLoading || (isTurnstileEnabled && !transferConsent.granted)
+              }
             >
               {isLoading ? <Loader2 className='animate-spin' /> : <LogIn />}
               {t('Sign in')}
             </Button>
 
             {/* Turnstile */}
-            {isTurnstileEnabled && (
-              <div className='mt-2 flex justify-center'>
+            {showTurnstile && (
+              <div className='mt-2 flex justify-center max-sm:-mx-2'>
                 <Turnstile key={turnstileWidgetKey} {...turnstileProps} />
               </div>
             )}

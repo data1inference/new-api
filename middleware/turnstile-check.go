@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/gin-gonic/gin"
 )
 
@@ -30,6 +32,11 @@ func TurnstileCheck() gin.HandlerFunc {
 		token := strings.TrimSpace(c.Query("turnstile"))
 		if token == "" {
 			common.ApiErrorT(c, "Turnstile token is empty")
+			c.Abort()
+			return
+		}
+		// Verification sends the visitor's IP address to Cloudflare in the USA.
+		if !service.RequireTransferConsent(c, model.TransferConsentPurposeCloudflare) {
 			c.Abort()
 			return
 		}

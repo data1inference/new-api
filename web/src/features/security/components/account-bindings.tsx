@@ -31,10 +31,13 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { createOAuthAuthorization } from '@/features/auth/api'
+import { TransferConsent } from '@/features/auth/components/transfer-consent'
+import { useTransferConsent } from '@/features/auth/hooks/use-transfer-consent'
 import {
   openOAuthPopup,
   type OAuthPopupExchange,
 } from '@/features/auth/lib/oauth-popup'
+import { requiresTransferConsent } from '@/features/auth/lib/transfer-consent'
 import { SecureVerificationDialog } from '@/features/auth/secure-verification'
 import type { CustomOAuthProviderInfo } from '@/features/auth/types'
 import { getSelfOAuthBindings, unbindCustomOAuth } from '@/features/profile/api'
@@ -96,6 +99,14 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
   const customProviders = status?.custom_oauth_providers as
     | CustomOAuthProviderInfo[]
     | undefined
+  const needsTransferConsent = Boolean(
+    status?.github_oauth ||
+    customProviders?.some((provider) => requiresTransferConsent(provider.slug))
+  )
+  const transferConsent = useTransferConsent(
+    'google_github',
+    needsTransferConsent
+  )
   const customBindingsByProviderId = useMemo(
     () => indexCustomOAuthBindings(customBindings),
     [customBindings]
@@ -317,6 +328,16 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
 
   return (
     <>
+      {needsTransferConsent && (
+        <TransferConsent
+          purpose='google_github'
+          consent={transferConsent}
+          refusalNote={t(
+            'Without consent, Google and GitHub cannot be linked or used to confirm your identity.'
+          )}
+          className='mb-3'
+        />
+      )}
       <ul
         aria-label={t('Account Bindings')}
         className='grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3'
@@ -365,7 +386,10 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
                 className='h-7 shrink-0 px-2.5 text-xs'
                 onClick={binding.onBind}
                 disabled={
-                  bindingsLocked || (binding.isBound && binding.id !== 'email')
+                  bindingsLocked ||
+                  (binding.isBound && binding.id !== 'email') ||
+                  (requiresTransferConsent(binding.id) &&
+                    !transferConsent.granted)
                 }
               >
                 {actionLabel}
@@ -425,7 +449,11 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
                   size='sm'
                   className='h-7 shrink-0 px-2.5 text-xs'
                   onClick={() => void handleBindCustomOAuth(provider)}
-                  disabled={bindingsLocked}
+                  disabled={
+                    bindingsLocked ||
+                    (requiresTransferConsent(provider.slug) &&
+                      !transferConsent.granted)
+                  }
                 >
                   {t('Bind')}
                 </Button>

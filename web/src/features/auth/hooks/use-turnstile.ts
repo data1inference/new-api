@@ -22,6 +22,8 @@ import { toast } from 'sonner'
 
 import { useStatus } from '@/hooks/use-status'
 
+import { useTransferConsent } from './use-transfer-consent'
+
 /**
  * Hook for managing Turnstile verification
  */
@@ -33,14 +35,22 @@ export function useTurnstile() {
 
   const isTurnstileEnabled =
     status?.turnstile_check ?? status?.data?.turnstile_check ?? false
+  const transferConsent = useTransferConsent('cloudflare', isTurnstileEnabled)
   const siteKey =
     status?.turnstile_site_key ?? status?.data?.turnstile_site_key ?? ''
   const turnstileReady =
-    !isTurnstileEnabled || Boolean(siteKey && turnstileToken)
+    !isTurnstileEnabled ||
+    Boolean(transferConsent.granted && siteKey && turnstileToken)
 
   // Siteverify can consume the token even when the operation that follows fails.
   const consumeTurnstileToken = (): string | null => {
     if (!isTurnstileEnabled) return ''
+    if (!transferConsent.granted) {
+      toast.info(
+        i18next.t('Please give your consent to the data transfer first')
+      )
+      return null
+    }
     if (!turnstileReady) {
       toast.info(
         i18next.t('Please wait a moment, human check is initializing...')
@@ -54,6 +64,9 @@ export function useTurnstile() {
 
   return {
     isTurnstileEnabled,
+    // The Cloudflare script may load only after consent.
+    showTurnstile: isTurnstileEnabled && transferConsent.granted,
+    transferConsent,
     turnstileReady,
     turnstileWidgetKey,
     turnstileProps: {
