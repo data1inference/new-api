@@ -122,3 +122,28 @@ const (
 	MsgChannelUpstreamUpdateFailedChannels  = "channel.upstream_update_failed_channels"
 	MsgChannelUpstreamUpdateMoreOmitted     = "channel.upstream_update_more_omitted"
 )
+
+// Price changes after a change of the exchange rate: notices to customers and
+// to the owner
+const (
+	MsgPriceChangeSubject            = "price_change.subject"
+	MsgPriceChangeIntro              = "price_change.intro"
+	MsgPriceChangeUnit               = "price_change.unit"
+	MsgPriceChangeColumnModel        = "price_change.column_model"
+	MsgPriceChangeColumnInput        = "price_change.column_input"
+	MsgPriceChangeColumnOutput       = "price_change.column_output"
+	MsgPriceChangeDetails            = "price_change.details"
+	MsgPriceChangeAnnouncement       = "price_change.announcement"
+	MsgPriceChangeCancelSubject      = "price_change.cancel_subject"
+	MsgPriceChangeCancelBody         = "price_change.cancel_body"
+	MsgPriceChangeCancelAnnouncement = "price_change.cancel_announcement"
+
+	MsgPriceRateOwnerSubject     = "price_rate.owner_subject"
+	MsgPriceRateOwnerCreated     = "price_rate.owner_created"
+	MsgPriceRateOwnerApplied     = "price_rate.owner_applied"
+	MsgPriceRateAlertFetch       = "price_rate.alert_fetch"
+	MsgPriceRateAlertImplausible = "price_rate.alert_implausible"
+	MsgPriceRateAlertNotReady    = "price_rate.alert_not_ready"
+	MsgPriceRateAlertNotices     = "price_rate.alert_notices"
+	MsgPriceRateAlertConflict    = "price_rate.alert_conflict"
+)

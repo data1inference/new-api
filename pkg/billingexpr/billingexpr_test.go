@@ -1196,3 +1196,42 @@ func TestFrontendSimulationContract(t *testing.T) {
 		})
 	}
 }
+
+func TestScalePrices(t *testing.T) {
+	tests := []struct {
+		name, expr, want string
+	}{
+		{"prices and tiers", `tier("base", p * 0.8305 + c * 3.3219 + cr * 0.0166)`, `tier("base", p * 0.8554 + c * 3.4216 + cr * 0.0171)`},
+		{"token threshold is kept", `len <= 272000 ? tier("a 1.5", p * 3 + 2 * c) : tier("b", p * 6 + c * 4)`, `len <= 272000 ? tier("a 1.5", p * 3.09 + 2.06 * c) : tier("b", p * 6.18 + c * 4.12)`},
+		{"request multiplier is kept", `tier("base", p * 10) * (param("fast") == true ? 2 : 1)`, `tier("base", p * 10.3) * (param("fast") == true ? 2 : 1)`},
+		{"parentheses and base fee", `(tier("base", (p + cr) * 10 + 100))`, `(tier("base", (p + cr) * 10.3 + 103))`},
+		{"fixed price", `tier("base", fixed(0.04))`, `tier("base", fixed(0.0412))`},
+		{"small price and version", `v1:tier("base", p * 0.00012)`, `v1:tier("base", p * 0.0001236)`},
+		{"free part", `tier("base", p * 0 + c * 1)`, `tier("base", p * 0 + c * 1.03)`},
+	}
+	params := []billingexpr.TokenParams{
+		{P: 1e6, C: 2e6, CR: 3e6, Len: 4e6}, {P: 1000, C: 10, Len: 1000},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := billingexpr.ScalePrices(test.expr, 1.03)
+			require.NoError(t, err)
+			assert.Equal(t, test.want, got)
+			for _, param := range params {
+				before, _, err := billingexpr.RunExpr(test.expr, param)
+				require.NoError(t, err)
+				after, _, err := billingexpr.RunExpr(got, param)
+				require.NoError(t, err)
+				assert.InEpsilon(t, before*1.03, after, 0.001)
+			}
+		})
+	}
+	for _, expr := range []string{`tier("base", p)`, `tier("base", ceil(p * 2))`, `tier("base", p * c)`, `tier("base", p * 1 + c)`} {
+		_, err := billingexpr.ScalePrices(expr, 1.03)
+		assert.ErrorIs(t, err, billingexpr.ErrNotScalable, expr)
+	}
+	for _, factor := range []float64{0, -1, math.NaN(), math.Inf(1)} {
+		_, err := billingexpr.ScalePrices(`tier("base", p * 1)`, factor)
+		assert.Error(t, err)
+	}
+}

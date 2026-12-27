@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { PriceRateSettings } from '@/features/price-rate/components/price-rate-settings'
 import { parseCurrencyDisplayType } from '@/lib/currency'
 
 import { CheckinSettingsSection } from '../general/checkin-settings-section'
@@ -101,6 +102,11 @@ const BILLING_SECTIONS = [
         }}
       />
     ),
+  },
+  {
+    id: 'exchange-rate',
+    titleKey: 'Exchange Rate',
+    build: () => <PriceRateSettings />,
   },
   {
     id: 'model-pricing',
