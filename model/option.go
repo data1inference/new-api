@@ -282,6 +282,9 @@ func validateOptionValue(key string, value string) error {
 	if key == operation_setting.SystemTaskRetentionDaysOptionKey {
 		return operation_setting.ValidateSystemTaskRetentionDays(value)
 	}
+	if strings.HasPrefix(key, "price_rate_setting.") {
+		return operation_setting.ValidatePriceRateOption(key, value)
+	}
 	if key == "MaxTokenAutoGroups" {
 		return setting.ValidateMaxTokenAutoGroups(value)
 	}

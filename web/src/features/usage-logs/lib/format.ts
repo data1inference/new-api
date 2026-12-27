@@ -497,6 +497,9 @@ const AUDIT_TEMPLATES: Record<string, string> = {
   'user.oauth_unbind': 'Removed an OAuth binding for the user',
   // System settings
   'option.update': 'Updated system setting {{key}}',
+  'price_change.cancel': 'Cancelled price change #{{id}}',
+  'price_change.approve':
+    'Approved price change #{{id}} despite missed notices',
   'option.passkey_domains':
     'Updated Passkey domains: removed {{domains}}; affected {{known}}; unknown {{unknown}}',
   'option.passkey_domains_confirmed':

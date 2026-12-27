@@ -150,7 +150,10 @@ export function useNotifications() {
 
   const handlePopoverOpenChange = (open: boolean) => {
     if (open) {
-      handleOpenPopover(activeTab)
+      // Open on the tab that caused the unread badge.
+      const onlyAnnouncementsUnread =
+        unreadCounts.notice === 0 && unreadCounts.announcements > 0
+      handleOpenPopover(onlyAnnouncementsUnread ? 'announcements' : activeTab)
       return
     }
 

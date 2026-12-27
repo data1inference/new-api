@@ -69,6 +69,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/user/models":                         accessTokenScopeRule("profile:read"),
 	"PUT /api/user/self":                           accessTokenScopeRule("profile:write"),
 	"DELETE /api/user/self":                        accessTokenScopeRule("account_security:write"),
+	"GET /api/user/price_change":                   accessTokenScopeRule("profile:read"),
+	"POST /api/user/price_change/:id/dismiss":      accessTokenSessionRule,
 	"GET /api/user/access_tokens":                  accessTokenSessionRule,
 	"GET /api/user/access_tokens/catalog":          accessTokenSessionRule,
 	"GET /api/user/access_tokens/scopes":           accessTokenSessionRule,
@@ -144,6 +146,14 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/subscription/admin/users/:id/subscriptions/reset":     accessTokenScopeRule("billing:write"),
 	"POST /api/subscription/admin/user_subscriptions/:id/invalidate": accessTokenScopeRule("billing:write"),
 	"DELETE /api/subscription/admin/user_subscriptions/:id":          accessTokenScopeRule("billing:write"),
+
+	// router/api-router.go: /api/price_rate. Prices change only from a signed-in
+	// session, never with an access token.
+	"GET /api/price_rate":                      accessTokenScopeRule("option:read"),
+	"PUT /api/price_rate":                      accessTokenSessionRule,
+	"POST /api/price_rate/check":               accessTokenSessionRule,
+	"POST /api/price_rate/changes/:id/cancel":  accessTokenSessionRule,
+	"POST /api/price_rate/changes/:id/approve": accessTokenSessionRule,
 
 	// router/api-router.go: /api/option
 	"GET /api/option/":                                           accessTokenScopeRule("option:read"),

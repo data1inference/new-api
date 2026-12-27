@@ -136,6 +136,8 @@ func SetApiRouter(router *gin.Engine) {
 				selfRoute.POST("/waffo-pancake/pay", middleware.UserCriticalRateLimit("payment"), controller.RequestWaffoPancakePay)
 				selfRoute.POST("/aff_transfer", middleware.UserCriticalRateLimit("aff-transfer"), controller.TransferAffQuota)
 				selfRoute.PUT("/setting", controller.UpdateUserSetting)
+				selfRoute.GET("/price_change", controller.GetPriceChangeNotice)
+				selfRoute.POST("/price_change/:id/dismiss", controller.DismissPriceChangeNotice)
 
 				// 2FA routes
 				selfRoute.GET("/2fa/status", controller.Get2FAStatus)
@@ -342,6 +344,16 @@ func SetApiRouter(router *gin.Engine) {
 		logRoute.GET("/export", middleware.AdminAuth(), controller.ExportAllLogs)
 		logRoute.GET("/self/export", middleware.UserAuth(), controller.ExportUserLogs)
 		logRoute.GET("/self/search", middleware.UserAuth(), middleware.SearchRateLimit(), controller.SearchUserLogs)
+
+		priceRateRoute := apiRouter.Group("/price_rate")
+		priceRateRoute.Use(middleware.RootAuth())
+		{
+			priceRateRoute.GET("", controller.GetPriceRate)
+			priceRateRoute.PUT("", controller.UpdatePriceRate)
+			priceRateRoute.POST("/check", controller.CheckPriceRate)
+			priceRateRoute.POST("/changes/:id/cancel", controller.CancelPriceChange)
+			priceRateRoute.POST("/changes/:id/approve", controller.ApprovePriceChange)
+		}
 
 		systemTaskRoute := apiRouter.Group("/system-task")
 		systemTaskRoute.Use(middleware.RootAuth())

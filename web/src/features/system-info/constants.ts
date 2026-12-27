@@ -26,6 +26,7 @@ export const SYSTEM_TASK_TYPE_LABEL: Record<string, string> = {
   midjourney_poll: 'Drawing task polling',
   async_task_poll: 'Async task polling',
   system_task_cleanup: 'Task history cleanup',
+  price_rate: 'Price update by exchange rate',
   sync_options: 'Settings sync',
   sync_channels: 'Channel sync',
   sync_authz: 'Permission sync',
