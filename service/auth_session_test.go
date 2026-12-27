@@ -32,7 +32,7 @@ func setupAuthSessionTestDB(t *testing.T) *model.User {
 	sqlDB, err := db.DB()
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
-	require.NoError(t, db.AutoMigrate(&model.User{}, &model.UserSession{}, &model.AuthFlow{}, &model.UserAccessToken{}, &model.TransferConsent{}, &model.UserOAuthBinding{}, &model.ExternalIdentityClaim{}, &model.AuditLog{}))
+	require.NoError(t, db.AutoMigrate(&model.User{}, &model.UserSession{}, &model.AuthFlow{}, &model.UserAccessToken{}, &model.TransferConsent{}, &model.UserOAuthBinding{}, &model.ExternalIdentityClaim{}, &model.AuditLog{}, &model.Log{}, &model.QuotaData{}, &model.UsageMonthlyTotal{}))
 	previousLogDB := model.LOG_DB
 	model.DB, model.LOG_DB = db, db
 	common.RedisEnabled = false

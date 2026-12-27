@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -11,8 +12,8 @@ const authArtifactCleanupInterval = time.Hour
 
 // StartAuthArtifactCleanup removes expired dashboard Sessions, old one-time
 // authentication flows and access tokens that expired beyond the revoked
-// session retention. It also erases deleted accounts and sign-in records after
-// their retention period. Only the master instance performs cleanup.
+// session retention. It also erases deleted accounts, sign-in records
+// and usage records after their retention period. Only the master instance performs cleanup.
 func StartAuthArtifactCleanup() {
 	if !common.IsMasterNode {
 		return
@@ -68,6 +69,13 @@ func cleanupAuthArtifacts() {
 	}
 	if auditDeleted > 0 {
 		common.SysLog(common.LogText("deleted %d sign-in and security records after the retention period", auditDeleted))
+	}
+	usageErased, statisticsErased, err := model.EraseOldUsageRecords(context.Background(), now.AddDate(0, -common.UsageRecordRetentionMonths, 0))
+	if err != nil {
+		common.SysError(common.LogText("failed to erase old usage records: %s", err.Error()))
+	}
+	if usageErased > 0 || statisticsErased > 0 {
+		common.SysLog(common.LogText("erased %d usage records and %d statistics rows after the retention period", usageErased, statisticsErased))
 	}
 	accessTokenExpiredBefore := now.Unix() - int64(common.UserSessionRevokedRetentionDays)*24*60*60
 	if err := model.DeleteExpiredUserAccessTokens(accessTokenExpiredBefore); err != nil {

@@ -50,6 +50,7 @@ const (
 	DefaultUserSessionHourlyAlertThreshold  = 5000
 	DefaultDeletedAccountRetentionMonths    = 12
 	DefaultPersonalAuditLogRetentionMonths  = 12
+	DefaultUsageRecordRetentionMonths       = 12
 )
 
 var (
@@ -62,6 +63,9 @@ var (
 	// it is erased; PersonalAuditLogRetentionMonths is the same for sign-in records.
 	DeletedAccountRetentionMonths   = DefaultDeletedAccountRetentionMonths
 	PersonalAuditLogRetentionMonths = DefaultPersonalAuditLogRetentionMonths
+	// UsageRecordRetentionMonths is how long API usage details and hourly
+	// statistics are kept. Monthly totals per customer remain.
+	UsageRecordRetentionMonths = DefaultUsageRecordRetentionMonths
 )
 
 var OptionMap map[string]string

@@ -1,13 +1,19 @@
 package model
 
 import (
+	"context"
+	"os"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
 
+	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/mysql"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
@@ -127,4 +133,120 @@ func TestDeleteOldPersonalAuditLogsHonoursCategoryAndLegalHold(t *testing.T) {
 	var remaining []string
 	require.NoError(t, LOG_DB.Model(&AuditLog{}).Order("id").Pluck("event_id", &remaining).Error)
 	assert.Equal(t, []string{"old-operation", "new-login", "held-login"}, remaining)
+}
+
+func TestEraseOldUsageRecordsKeepsMonthlyTotalsPaymentsAndLegalHold(t *testing.T) {
+	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			var driver gorm.Dialector = sqlite.Open(":memory:")
+			if dialect != "sqlite" {
+				variable := "TEST_" + strings.ToUpper(dialect) + "_DSN"
+				dsn := os.Getenv(variable)
+				if dsn == "" {
+					t.Skip(variable + " is not configured")
+				}
+				driver = mysql.Open(dsn)
+				if dialect == "postgres" {
+					driver = postgres.Open(dsn)
+				}
+			}
+			db, err := gorm.Open(driver, &gorm.Config{})
+			require.NoError(t, err)
+			sqlDB, err := db.DB()
+			require.NoError(t, err)
+			sqlDB.SetMaxOpenConns(1)
+			tables := []any{&User{}, &UserOAuthBinding{}, &Log{}, &QuotaData{}, &UsageMonthlyTotal{}}
+			previousDB, previousLogDB := DB, LOG_DB
+			DB, LOG_DB = db, db
+			t.Cleanup(func() {
+				DB, LOG_DB = previousDB, previousLogDB
+				assert.NoError(t, db.Migrator().DropTable(tables...))
+				assert.NoError(t, sqlDB.Close())
+			})
+			require.NoError(t, db.AutoMigrate(tables...))
+
+			customer := createRetentionUser(t, "usage-customer", time.Time{}, 0)
+			held := createRetentionUser(t, "usage-held", time.Time{}, 1)
+			ctx, now := context.Background(), time.Now()
+			// The cutoff falls inside a month, so that month is only partly erased.
+			start := time.Date(now.Year()-1, now.Month(), 1, 0, 0, 0, 0, time.Local)
+			cutoff := start.AddDate(0, 0, 10)
+			month := start.Format("2006-01")
+			before, after := cutoff.Add(-time.Hour).Unix(), cutoff.Add(time.Hour).Unix()
+			add := func(name string, userID, logType, quota int, createdAt int64) {
+				require.NoError(t, db.Create(&Log{RequestId: name, UserId: userID, Type: logType, Quota: quota, PromptTokens: 10, CompletionTokens: 2, CreatedAt: createdAt}).Error)
+			}
+			// Large sums must not overflow 32-bit integers.
+			add("old-usage", customer.Id, LogTypeConsume, 2_000_000_000, start.Unix())
+			add("old-usage-2", customer.Id, LogTypeConsume, 2_000_000_000, before)
+			add("old-refund", customer.Id, LogTypeRefund, 40, before)
+			add("old-error", customer.Id, LogTypeError, 0, before)
+			add("old-topup", customer.Id, LogTypeTopup, 500, before)
+			add("old-bonus", customer.Id, LogTypeSystem, 0, before)
+			add("previous-month", customer.Id, LogTypeConsume, 7, start.Unix()-1)
+			add("same-month", customer.Id, LogTypeConsume, 5, after)
+			add("current", customer.Id, LogTypeConsume, 3, now.Unix())
+			add("held-usage", held.Id, LogTypeConsume, 100, before)
+			for _, row := range []QuotaData{
+				{UserID: customer.Id, CreatedAt: before}, {UserID: customer.Id, CreatedAt: after}, {UserID: held.Id, CreatedAt: before},
+			} {
+				require.NoError(t, db.Create(&row).Error)
+			}
+			remaining := func() (names []string) {
+				require.NoError(t, db.Model(&Log{}).Order("id").Pluck("request_id", &names).Error)
+				return names
+			}
+			total := func(month string, userID int) UsageMonthlyTotal {
+				var row UsageMonthlyTotal
+				require.NoError(t, db.Where("month = ? AND user_id = ?", month, userID).First(&row).Error)
+				row.Id, row.CreatedAt = 0, 0
+				return row
+			}
+
+			logs, statistics, err := EraseOldUsageRecords(ctx, cutoff)
+			require.NoError(t, err)
+			assert.EqualValues(t, 5, logs)
+			assert.EqualValues(t, 1, statistics)
+			assert.Equal(t, []string{"old-topup", "old-bonus", "same-month", "current", "held-usage"}, remaining())
+
+			// The total covers the whole month, including records not erased yet.
+			want := UsageMonthlyTotal{Month: month, UserId: customer.Id, Charges: 3, Quota: 4_000_000_005, RefundedQuota: 40, PromptTokens: 30, CompletionTokens: 6}
+			assert.Equal(t, want, total(month, customer.Id))
+			assert.EqualValues(t, 100, total(month, held.Id).Quota)
+			assert.EqualValues(t, 4_000_000_105, total(month, 0).Quota)
+			assert.EqualValues(t, 7, total(start.AddDate(0, -1, 0).Format("2006-01"), customer.Id).Quota)
+
+			// Manual cleanup up to now keeps the unfinished month and never
+			// recalculates a saved month from what is left of it.
+			for {
+				deleted, err := DeleteOldLogBatch(ctx, now.Unix()+1, 1)
+				require.NoError(t, err)
+				if deleted == 0 {
+					break
+				}
+				assert.EqualValues(t, 1, deleted)
+			}
+			assert.Equal(t, []string{"old-topup", "old-bonus", "current", "held-usage"}, remaining())
+			left, err := CountOldLog(ctx, now.Unix()+1)
+			require.NoError(t, err)
+			assert.Zero(t, left)
+			assert.Equal(t, want, total(month, customer.Id))
+			var unfinished int64
+			require.NoError(t, db.Model(&UsageMonthlyTotal{}).Where("month = ?", now.Format("2006-01")).Count(&unfinished).Error)
+			assert.Zero(t, unfinished)
+
+			require.NoError(t, SetUserLegalHold(held.Id, false))
+			logs, statistics, err = EraseOldUsageRecords(ctx, cutoff)
+			require.NoError(t, err)
+			assert.EqualValues(t, 1, logs)
+			assert.EqualValues(t, 1, statistics)
+
+			// Nothing may be erased when the totals cannot be saved.
+			require.NoError(t, db.Migrator().DropTable(&UsageMonthlyTotal{}))
+			add("unsaved", customer.Id, LogTypeConsume, 1, before)
+			_, _, err = EraseOldUsageRecords(ctx, cutoff)
+			require.Error(t, err)
+			assert.Contains(t, remaining(), "unsaved")
+		})
+	}
 }

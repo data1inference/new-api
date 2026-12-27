@@ -106,8 +106,8 @@ func EraseDeletedUsers(cutoff time.Time) (int, error) {
 // older than the cutoff, except those of accounts on legal hold.
 func DeleteOldPersonalAuditLogs(cutoff time.Time) (int64, error) {
 	// The log database may be separate, so held accounts are read first.
-	var heldIDs []int
-	if err := DB.Unscoped().Model(&User{}).Where("legal_hold_at > 0").Pluck("id", &heldIDs).Error; err != nil {
+	heldIDs, err := legalHoldUserIDs()
+	if err != nil {
 		return 0, err
 	}
 	expired := func() *gorm.DB {
