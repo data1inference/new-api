@@ -137,20 +137,28 @@ func getPricingEndpointTypesForAbility(ability AbilityWithChannel, advancedCusto
 			return endpoints
 		}
 	}
-	if ability.ChannelType == constant.ChannelTypeTaskPlugin && servedAsPluginImageModel(ability.Model) {
-		return []constant.EndpointType{constant.EndpointTypeImageGeneration}
+	if ability.ChannelType == constant.ChannelTypeTaskPlugin {
+		if endpoints := pluginMediaEndpointTypes(ability.Model); len(endpoints) > 0 {
+			return endpoints
+		}
 	}
 	return common.GetEndpointTypesByChannelType(ability.ChannelType, ability.Model)
 }
 
-// servedAsPluginImageModel reports a model that a task plugin serves through
-// the Images API. The plugin's protocol claim decides, not the model name.
-func servedAsPluginImageModel(model string) bool {
-	info, ok := common.GetDefaultEndpointInfo(constant.EndpointTypeImageGeneration)
-	if !ok {
-		return false
+// pluginMediaEndpointTypes returns the Images and Videos API endpoint types a
+// task plugin serves the model through. The plugin's protocol claim decides,
+// not the model name.
+func pluginMediaEndpointTypes(model string) []constant.EndpointType {
+	var served []constant.EndpointType
+	for _, endpointType := range []constant.EndpointType{constant.EndpointTypeImageGeneration, constant.EndpointTypeOpenAIVideo} {
+		info, ok := common.GetDefaultEndpointInfo(endpointType)
+		if !ok {
+			continue
+		}
+		if _, claimed := jsplugin.DefaultRegistry.Generation().LookupEndpoint(info.Method, info.Path, model); claimed {
+			served = append(served, endpointType)
+		}
 	}
-	_, served := jsplugin.DefaultRegistry.Generation().LookupEndpoint(info.Method, info.Path, model)
 	return served
 }
 

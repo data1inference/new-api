@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -645,11 +646,14 @@ func copyTaskMediaResponseHeaders(destination, source http.Header) {
 		"Accept-Ranges",
 		"ETag",
 		"Last-Modified",
-		"Content-Disposition",
 	} {
 		for _, value := range source.Values(name) {
 			destination.Add(name, value)
 		}
+	}
+	// The upstream's file name can name the upstream.
+	if disposition, _, err := mime.ParseMediaType(source.Get("Content-Disposition")); err == nil {
+		destination.Set("Content-Disposition", disposition)
 	}
 }
 

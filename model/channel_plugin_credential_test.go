@@ -306,6 +306,31 @@ func TestPricingTaskPluginImageModelsUseProtocolClaim(t *testing.T) {
 	assert.ElementsMatch(t, []constant.EndpointType{constant.EndpointTypeImageGeneration, constant.EndpointTypeOpenAI}, pricingEndpointTypesByModel(t)["painter"])
 }
 
+const videoPluginSource = `
+export const meta = {apiVersion: 1, key: "%KEY%", name: "Videos", version: "1.0.0", author: {name: "Test"},
+  models: ["filmmaker", "clip"], fetchMode: "per_task", protocols: [{name: "openai_video", models: ["filmmaker"]}]};
+export function buildSubmitRequest(ctx) { return {url: ctx.baseUrl + "/submit"}; }
+export function parseSubmitResponse() { return {taskId: "id"}; }
+export function buildQueryRequest(ctx) { return {url: ctx.baseUrl + "/query"}; }
+export function parseTaskResult() { return {status: "SUCCESS"}; }
+export function listArtifacts() { return []; }
+export function buildContentRequest(ctx) { return {url: ctx.baseUrl}; }
+export const protocols = {openai_video: {decodeRequest(ctx) { return ctx.requestBody; }, render() { return {}; }}};
+`
+
+func TestPricingTaskPluginVideoModelsUseProtocolClaim(t *testing.T) {
+	resetPricingEndpointTestTables(t)
+	registerModelTestPlugin(t, videoPluginSource, "pricing-videos")
+	setting := `{"task_plugin_key":"pricing-videos"}`
+	require.NoError(t, DB.Create(&Channel{Id: 970021, Type: constant.ChannelTypeTaskPlugin, Key: "k", Status: common.ChannelStatusEnabled, Name: "videos", Setting: &setting}).Error)
+	insertPricingEndpointAbility(t, 970021, "filmmaker")
+	insertPricingEndpointAbility(t, 970021, "clip")
+	InvalidatePricingCache()
+	byModel := pricingEndpointTypesByModel(t)
+	assert.Equal(t, []constant.EndpointType{constant.EndpointTypeOpenAIVideo}, byModel["filmmaker"])
+	assert.Equal(t, common.GetEndpointTypesByChannelType(constant.ChannelTypeTaskPlugin, "clip"), byModel["clip"], "a model outside the claim keeps the default")
+}
+
 func TestPricingConversionOfProviderChannelModels(t *testing.T) {
 	truncateTables(t)
 	require.NoError(t, DB.AutoMigrate(&Option{}))

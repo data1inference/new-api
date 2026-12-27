@@ -1089,6 +1089,35 @@ func TestUpdateVideoSingleTaskPollClassification(t *testing.T) {
 	}
 }
 
+type dataDiscardingPollingAdaptor struct{ scriptedPollingAdaptor }
+
+func (a *dataDiscardingPollingAdaptor) RetainsTaskData() bool { return false }
+
+// Poll replies can repeat the prompt and link the result, so an adaptor that
+// forbids storing them leaves the task without data.
+func TestUpdateVideoSingleTaskDiscardsTaskData(t *testing.T) {
+	truncate(t)
+	const userID, tokenID, channelID = 612, 612, 612
+	seedUser(t, userID, 10_000)
+	seedToken(t, tokenID, userID, "sk-discard", 7_000)
+	seedTaskPollingChannel(t, channelID, true)
+	ch, err := model.GetChannelById(channelID, true)
+	require.NoError(t, err)
+	task := makeTask(userID, channelID, 4_000, tokenID, BillingSourceWallet, 0)
+	task.TaskID = "task_discard"
+	task.PrivateData.UpstreamTaskID = "upstream_discard"
+	require.NoError(t, model.DB.Create(task).Error)
+
+	for _, status := range []model.TaskStatus{model.TaskStatusInProgress, model.TaskStatusSuccess} {
+		adaptor := &dataDiscardingPollingAdaptor{scriptedPollingAdaptor{body: []byte(`{"prompt":"secret","file_url":"https://files.example/v.mp4"}`), parse: &relaycommon.TaskInfo{Status: string(status)}}}
+		require.NoError(t, updateVideoSingleTask(context.Background(), adaptor, ch, "upstream_discard", map[string]*model.Task{"upstream_discard": task}))
+		var persisted model.Task
+		require.NoError(t, model.DB.First(&persisted, task.ID).Error)
+		assert.EqualValues(t, status, persisted.Status)
+		assert.Empty(t, persisted.Data)
+	}
+}
+
 func TestUpdateBatchTasksPollClassification(t *testing.T) {
 	testCases := []struct {
 		name         string

@@ -28,6 +28,7 @@ import (
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 
+	"github.com/MoeForge/moego/ojson"
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
 )
@@ -949,12 +950,41 @@ func respondTaskSubmissionError(c *gin.Context, taskErr *taskdto.TaskError) {
 
 // respondTaskError 统一输出 Task 错误响应（含 429 限流提示改写）
 func respondTaskError(c *gin.Context, taskErr *taskdto.TaskError) {
-	public := *taskErr
-	public.Message = common.PublicErrorText(taskErr.Message)
+	public := publicTaskError(c, taskErr)
+	public.Message = common.PublicErrorText(public.Message)
 	if taskErr.StatusCode == http.StatusTooManyRequests {
 		public.Message = i18n.T(c, i18n.MsgRelayGroupUpstreamSaturated)
 	}
 	c.JSON(public.StatusCode, &public)
+}
+
+// publicTaskError is the task error to show to the client. The body of an
+// upstream's error reply is raw text that can name the upstream or the state
+// of the gateway's account, so only its message about the client's own request
+// is kept, as types.UpstreamErrorForClient decides.
+func publicTaskError(c *gin.Context, taskErr *taskdto.TaskError) taskdto.TaskError {
+	public := *taskErr
+	if taskErr.LocalError || taskErr.Code != "fail_to_fetch_task" {
+		return public
+	}
+	reply := ojson.Parse(taskErr.Message)
+	message, kind := "", ""
+	for _, path := range []string{"error.message", "message", "msg"} {
+		if text := reply.Get(path); text.Type == ojson.String && strings.TrimSpace(text.Str) != "" {
+			message = text.Str
+			break
+		}
+	}
+	for _, path := range []string{"error.type", "error.code", "type", "code"} {
+		kind += reply.Get(path).String() + " "
+	}
+	status, replacement := types.UpstreamErrorForClient(taskErr.StatusCode, kind, message, common.UpstreamAddresses(c)...)
+	public.StatusCode, public.Message = status, message
+	if replacement != "" {
+		public.Message = replacement
+	}
+	public.Code = string(types.ErrorCodeUpstream)
+	return public
 }
 
 // taskSubmissionAPIError adapts a task error for the shared relay error paths.

@@ -444,6 +444,110 @@ function buildImageSample(lang: Lang, ctx: SampleContext): string {
   ].join('\n')
 }
 
+// A video is made in the background: create the task, wait for it, download.
+function buildVideoSample(lang: Lang, ctx: SampleContext): string {
+  const url = `${ctx.baseUrl}${ctx.endpointPath}`
+  const prompt = 'A calm ocean at sunrise, slow camera pan.'
+
+  if (lang === 'curl') {
+    const body = JSON.stringify(
+      { model: ctx.modelName, prompt, seconds: '5' },
+      null,
+      2
+    )
+    return [
+      '# 1. Create the video; the reply has its id',
+      `curl ${url} \\`,
+      `  -H "Authorization: Bearer $${ctx.apiKeyEnv}" \\`,
+      `  -H "Content-Type: application/json" \\`,
+      `  -d '${body.replace(/\n/g, '\n     ')}'`,
+      '',
+      '# 2. Repeat every 10 seconds until status is completed',
+      `curl ${url}/VIDEO_ID \\`,
+      `  -H "Authorization: Bearer $${ctx.apiKeyEnv}"`,
+      '',
+      '# 3. Download the video',
+      `curl ${url}/VIDEO_ID/content \\`,
+      `  -H "Authorization: Bearer $${ctx.apiKeyEnv}" \\`,
+      '  --fail --output video.mp4',
+    ].join('\n')
+  }
+  if (lang === 'python') {
+    return [
+      'import time',
+      '',
+      'import requests',
+      '',
+      `url = "${url}"`,
+      'headers = {"Authorization": "Bearer <YOUR_API_KEY>"}',
+      '',
+      'response = requests.post(',
+      '    url,',
+      '    headers=headers,',
+      `    json={"model": "${ctx.modelName}", "prompt": "${prompt}", "seconds": "5"},`,
+      ')',
+      'response.raise_for_status()',
+      'video = response.json()',
+      '',
+      'while video["status"] in ("queued", "in_progress"):',
+      '    time.sleep(10)',
+      `    response = requests.get(f"{url}/{video['id']}", headers=headers)`,
+      '    response.raise_for_status()',
+      '    video = response.json()',
+      '',
+      'if video["status"] != "completed":',
+      '    raise SystemExit(video.get("error"))',
+      '',
+      `content = requests.get(f"{url}/{video['id']}/content", headers=headers)`,
+      'content.raise_for_status()',
+      'with open("video.mp4", "wb") as file:',
+      '    file.write(content.content)',
+    ].join('\n')
+  }
+  const videoType =
+    lang === 'typescript'
+      ? ': { id: string; status: string; error?: unknown }'
+      : ''
+  const parameterTypes =
+    lang === 'typescript'
+      ? ['path: string', 'init?: RequestInit']
+      : ['path', 'init']
+  return [
+    `import { writeFile } from 'node:fs/promises'`,
+    '',
+    `const url = '${url}'`,
+    `const headers = {`,
+    `  Authorization: \`Bearer \${process.env.${ctx.apiKeyEnv}}\`,`,
+    `  'Content-Type': 'application/json',`,
+    `}`,
+    '',
+    `async function request(${parameterTypes.join(', ')}) {`,
+    `  const response = await fetch(url + path, { ...init, headers })`,
+    `  if (!response.ok) throw new Error(await response.text())`,
+    `  return response`,
+    `}`,
+    '',
+    `const created = await request('', {`,
+    `  method: 'POST',`,
+    `  body: JSON.stringify({`,
+    `    model: '${ctx.modelName}',`,
+    `    prompt: '${prompt}',`,
+    `    seconds: '5',`,
+    `  }),`,
+    `})`,
+    `let video${videoType} = await created.json()`,
+    '',
+    `while (video.status === 'queued' || video.status === 'in_progress') {`,
+    `  await new Promise((resolve) => setTimeout(resolve, 10000))`,
+    `  video = await (await request(\`/\${video.id}\`)).json()`,
+    `}`,
+    `if (video.status !== 'completed') throw new Error(JSON.stringify(video.error))`,
+    '',
+    `const content = await request(\`/\${video.id}/content\`)`,
+    `await writeFile('video.mp4', Buffer.from(await content.arrayBuffer()))`,
+  ].join('\n')
+}
+
 function buildSample(
   lang: Lang,
   endpointType: string,
@@ -454,6 +558,7 @@ function buildSample(
   if (endpointType === 'embeddings' || endpointType === 'jina-rerank')
     return buildEmbeddingSample(lang, ctx)
   if (endpointType === 'image-generation') return buildImageSample(lang, ctx)
+  if (endpointType === 'openai-video') return buildVideoSample(lang, ctx)
   return buildChatSample(lang, ctx)
 }
 
