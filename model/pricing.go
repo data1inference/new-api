@@ -137,7 +137,21 @@ func getPricingEndpointTypesForAbility(ability AbilityWithChannel, advancedCusto
 			return endpoints
 		}
 	}
+	if ability.ChannelType == constant.ChannelTypeTaskPlugin && servedAsPluginImageModel(ability.Model) {
+		return []constant.EndpointType{constant.EndpointTypeImageGeneration}
+	}
 	return common.GetEndpointTypesByChannelType(ability.ChannelType, ability.Model)
+}
+
+// servedAsPluginImageModel reports a model that a task plugin serves through
+// the Images API. The plugin's protocol claim decides, not the model name.
+func servedAsPluginImageModel(model string) bool {
+	info, ok := common.GetDefaultEndpointInfo(constant.EndpointTypeImageGeneration)
+	if !ok {
+		return false
+	}
+	_, served := jsplugin.DefaultRegistry.Generation().LookupEndpoint(info.Method, info.Path, model)
+	return served
 }
 
 // pricingUsesRelayRoutes reports a channel type whose endpoints come from its
