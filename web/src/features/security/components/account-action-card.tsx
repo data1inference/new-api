@@ -51,7 +51,7 @@ export function AccountActionCard(props: AccountActionCardProps) {
     },
     delete: {
       title: t('Delete Account'),
-      description: t('Permanently delete your account and all data'),
+      description: t('Close your account and delete its data'),
       icon: Trash2,
     },
   }

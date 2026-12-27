@@ -51,7 +51,7 @@ export function UsersDeleteDialog() {
         context: { user_id: currentRow.id },
         title: t('Verify to delete user'),
         description: t(
-          'Confirm your identity before permanently deleting the account {{username}}.',
+          'Confirm your identity before deleting the account {{username}}.',
           { username: currentRow.username }
         ),
       })
@@ -81,9 +81,11 @@ export function UsersDeleteDialog() {
       title={t('Are you sure?')}
       desc={
         <>
-          {t('This will permanently delete user')}{' '}
           <span className='font-semibold'>{currentRow?.username}</span>
-          {t('. This action cannot be undone.')}
+          {': '}
+          {t(
+            'the account is closed right away and cannot be restored. Its remaining data is erased after the retention period.'
+          )}
         </>
       }
       confirmText={isDeleting ? t('Deleting...') : t('Delete')}

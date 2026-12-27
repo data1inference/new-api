@@ -24,6 +24,8 @@ import { useEffect } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
+import { ROLE } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
 
 import type { User } from '../../types'
 import { DataTableRowActions } from '../data-table-row-actions'
@@ -104,6 +106,7 @@ async function completeTwoFactorVerification() {
 
 afterEach(() => {
   cleanup()
+  useAuthStore.getState().auth.setUser(null)
   vi.restoreAllMocks()
 })
 
@@ -197,4 +200,51 @@ it('disabling a user from the row menu binds the proof to the user and action', 
     }),
     expect.anything()
   )
+})
+
+it('the super administrator can place a legal hold on a deleted account', async () => {
+  useAuthStore
+    .getState()
+    .auth.setUser({ id: 1, username: 'root', role: ROLE.SUPER_ADMIN })
+  const proof = mockVerification('admin.user.manage', 'hold-proof')
+  const post = vi.spyOn(api, 'post').mockImplementation(async (url) => {
+    if (url === '/api/verify') return proof
+    if (url === '/api/user/manage') return { data: { success: true } }
+    throw new Error(`Unexpected POST ${url}`)
+  })
+  const deleted = { ...target, DeletedAt: '2026-12-27T00:00:00Z' }
+  renderInProvider(
+    <DataTableRowActions row={{ original: deleted } as Row<User>} />
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+  expect(
+    screen.queryByRole('menuitem', { name: 'Delete' })
+  ).not.toBeInTheDocument()
+  await userEvent.click(
+    await screen.findByRole('menuitem', { name: 'Place legal hold' })
+  )
+  await completeTwoFactorVerification()
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      '/api/user/manage',
+      { id: 2, action: 'legal_hold' },
+      expect.objectContaining({
+        headers: { 'X-Security-Proof': 'hold-proof' },
+      })
+    )
+  )
+})
+
+it('other administrators get no legal hold action', async () => {
+  useAuthStore
+    .getState()
+    .auth.setUser({ id: 3, username: 'admin', role: ROLE.ADMIN })
+  renderInProvider(
+    <DataTableRowActions row={{ original: target } as Row<User>} />
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+  await screen.findByRole('menuitem', { name: 'Delete' })
+  expect(
+    screen.queryByRole('menuitem', { name: 'Place legal hold' })
+  ).not.toBeInTheDocument()
 })

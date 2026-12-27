@@ -11,7 +11,8 @@ const authArtifactCleanupInterval = time.Hour
 
 // StartAuthArtifactCleanup removes expired dashboard Sessions, old one-time
 // authentication flows and access tokens that expired beyond the revoked
-// session retention. Only the master instance performs cleanup.
+// session retention. It also erases deleted accounts and sign-in records after
+// their retention period. Only the master instance performs cleanup.
 func StartAuthArtifactCleanup() {
 	if !common.IsMasterNode {
 		return
@@ -50,6 +51,23 @@ func cleanupAuthArtifacts() {
 	}
 	if err := model.DeleteOldTransferConsents(now); err != nil {
 		common.SysError(common.LogText("failed to delete old transfer consents: %s", err.Error()))
+	}
+	if err := model.ReleaseDeletedUserIdentities(); err != nil {
+		common.SysError(common.LogText("failed to remove third-party IDs of deleted accounts: %s", err.Error()))
+	}
+	erased, err := model.EraseDeletedUsers(now.AddDate(0, -common.DeletedAccountRetentionMonths, 0))
+	if err != nil {
+		common.SysError(common.LogText("failed to erase deleted accounts: %s", err.Error()))
+	}
+	if erased > 0 {
+		common.SysLog(common.LogText("erased %d deleted accounts after the retention period", erased))
+	}
+	auditDeleted, err := model.DeleteOldPersonalAuditLogs(now.AddDate(0, -common.PersonalAuditLogRetentionMonths, 0))
+	if err != nil {
+		common.SysError(common.LogText("failed to delete old sign-in records: %s", err.Error()))
+	}
+	if auditDeleted > 0 {
+		common.SysLog(common.LogText("deleted %d sign-in and security records after the retention period", auditDeleted))
 	}
 	accessTokenExpiredBefore := now.Unix() - int64(common.UserSessionRevokedRetentionDays)*24*60*60
 	if err := model.DeleteExpiredUserAccessTokens(accessTokenExpiredBefore); err != nil {

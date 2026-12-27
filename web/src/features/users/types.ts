@@ -58,6 +58,8 @@ export const userSchema = z.object({
   updated_at: z.number().optional(),
   last_login_at: z.number().optional(),
   DeletedAt: z.any().nullable().optional(),
+  /** When erasure was paused; sent to the super administrator only */
+  legal_hold_at: z.number().optional(),
   remark: z.string().optional(),
   admin_permissions: z
     .record(z.string(), z.record(z.string(), z.boolean()))
@@ -134,6 +136,8 @@ export type ManageUserAction =
   | 'enable'
   | 'disable'
   | 'delete'
+  | 'legal_hold'
+  | 'release_legal_hold'
   | 'add_quota'
 
 export type QuotaAdjustMode = 'add' | 'subtract' | 'override'

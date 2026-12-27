@@ -157,7 +157,11 @@ export function useUsersColumns(): ColumnDef<User>[] {
 
           return (
             <Tooltip>
-              <TooltipTrigger render={<div className='-ml-1.5 cursor-help' />}>
+              <TooltipTrigger
+                render={
+                  <div className='-ml-1.5 flex cursor-help flex-wrap items-center' />
+                }
+              >
                 <StatusBadge
                   label={t(statusConfig.labelKey)}
                   variant={
@@ -166,11 +170,26 @@ export function useUsersColumns(): ColumnDef<User>[] {
                   copyable={false}
                   className='font-normal'
                 />
+                {user.legal_hold_at ? (
+                  <StatusBadge
+                    label={t('Legal hold')}
+                    variant='warning'
+                    copyable={false}
+                    className='font-normal'
+                  />
+                ) : null}
               </TooltipTrigger>
               <TooltipContent>
                 <p className='text-xs'>
                   {t('Requests:')} {requestCount.toLocaleString()}
                 </p>
+                {user.legal_hold_at ? (
+                  <p className='text-xs'>
+                    {t(
+                      'Data of this account is not erased until the hold is released.'
+                    )}
+                  </p>
+                ) : null}
               </TooltipContent>
             </Tooltip>
           )

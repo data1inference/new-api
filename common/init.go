@@ -160,6 +160,9 @@ func initUserSessionSettings() {
 	UserSessionRevokedRetentionDays = positiveUserSessionEnv("USER_SESSION_REVOKED_RETENTION_DAYS", DefaultUserSessionRevokedRetentionDays)
 	UserSessionHourlyAlertThreshold = positiveUserSessionEnv("USER_SESSION_HOURLY_ALERT_THRESHOLD", DefaultUserSessionHourlyAlertThreshold)
 
+	DeletedAccountRetentionMonths = positiveUserSessionEnv("DELETED_ACCOUNT_RETENTION_MONTHS", DefaultDeletedAccountRetentionMonths)
+	PersonalAuditLogRetentionMonths = positiveUserSessionEnv("PERSONAL_AUDIT_LOG_RETENTION_MONTHS", DefaultPersonalAuditLogRetentionMonths)
+
 	const secondsPerDay = 24 * 60 * 60
 	if int64(UserSessionRevokedRetentionDays) > math.MaxInt64/secondsPerDay {
 		SysError(LogText(

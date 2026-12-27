@@ -113,6 +113,9 @@ type User struct {
 	LastLoginAt          int64                      `json:"last_login_at" gorm:"default:0;column:last_login_at"`
 	AuthVersion          int64                      `json:"-" gorm:"type:bigint;not null;default:1;column:auth_version"`
 	AdminPermissions     map[string]map[string]bool `json:"admin_permissions,omitempty" gorm:"-:all"`
+	// LegalHoldAt is when erasure was paused because of an official request, 0
+	// when it is not. Shown to the super administrator only.
+	LegalHoldAt int64 `json:"legal_hold_at,omitempty" gorm:"type:bigint;not null;default:0;column:legal_hold_at"`
 }
 
 func (user *User) ToBaseUser() *UserBase {
@@ -839,6 +842,7 @@ func (user *User) UpdateWithTx(tx *gorm.DB, updatePassword bool) error {
 	}
 	if err = tx.Model(&current).Omit(
 		"access_token",
+		"legal_hold_at",
 		"quota",
 		"used_quota",
 		"request_count",
@@ -985,7 +989,10 @@ func (user *User) delete(identity *AuthSessionIdentity) (int64, error) {
 		if err != nil {
 			return err
 		}
-		return tx.Delete(user).Error
+		if err := tx.Delete(user).Error; err != nil {
+			return err
+		}
+		return releaseDeletedUserIdentitiesWithTx(tx, user.Id)
 	}); err != nil {
 		return 0, err
 	}
@@ -1010,6 +1017,15 @@ func (user *User) HardDelete() (int64, error) {
 		deletedAuthVersion, err = IncrementUserAuthVersionWithTx(tx, user.Id)
 		if err != nil {
 			return err
+		}
+		// The version update above locks the row, so a hold cannot be placed
+		// between this check and the erasure.
+		var current User
+		if err := tx.Unscoped().Select("legal_hold_at").First(&current, user.Id).Error; err != nil {
+			return err
+		}
+		if current.LegalHoldAt > 0 {
+			return ErrUserOnLegalHold
 		}
 		revokedAccessTokens, err = DeleteUserAccessTokensWithTx(tx, user.Id)
 		if err != nil {
