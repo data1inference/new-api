@@ -51,6 +51,7 @@ const (
 	DefaultDeletedAccountRetentionMonths    = 12
 	DefaultPersonalAuditLogRetentionMonths  = 12
 	DefaultUsageRecordRetentionMonths       = 12
+	DefaultTaskContentRetentionHours        = 48
 )
 
 var (
@@ -66,6 +67,10 @@ var (
 	// UsageRecordRetentionMonths is how long API usage details and hourly
 	// statistics are kept. Monthly totals per customer remain.
 	UsageRecordRetentionMonths = DefaultUsageRecordRetentionMonths
+	// TaskContentRetentionHours is how long the results and prompts of finished
+	// asynchronous tasks (video, music, Midjourney) can be collected before they
+	// are erased. Image API results are never stored.
+	TaskContentRetentionHours = DefaultTaskContentRetentionHours
 )
 
 var OptionMap map[string]string

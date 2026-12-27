@@ -272,17 +272,19 @@ func TestExecuteTaskSubmissionPersistsPinnedPluginProvenance(t *testing.T) {
 // billing but never writes the upstream snapshot for an immediate terminal
 // result, while the in-memory task still carries it for the presenter. An
 // asynchronous result on the same route is retained because polling and
-// retrieval depend on it.
+// retrieval depend on it. openai_image has no retrieval, so it never is.
 func TestExecuteTaskSubmissionHonorsRouteRetainResult(t *testing.T) {
 	retainFalse := false
 	for _, tc := range []struct {
 		name          string
 		immediate     *relaycommon.TaskInfo
+		imageProtocol bool
 		wantDiscarded bool
 	}{
-		{"immediate success is discarded", &relaycommon.TaskInfo{Status: model.TaskStatusSuccess, Progress: "100%"}, true},
-		{"immediate failure is discarded", &relaycommon.TaskInfo{Status: model.TaskStatusFailure, Reason: "rejected"}, true},
-		{"asynchronous result is retained", nil, false},
+		{"immediate success is discarded", &relaycommon.TaskInfo{Status: model.TaskStatusSuccess, Progress: "100%"}, false, true},
+		{"immediate failure is discarded", &relaycommon.TaskInfo{Status: model.TaskStatusFailure, Reason: "rejected"}, false, true},
+		{"asynchronous result is retained", nil, false, false},
+		{"asynchronous openai_image result is discarded", nil, true, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			events := make([]string, 0, 3)
@@ -295,10 +297,14 @@ func TestExecuteTaskSubmissionHonorsRouteRetainResult(t *testing.T) {
 			t.Cleanup(func() { common.LogConsumeEnabled = previousLogConsumeEnabled })
 
 			c := taskSubmissionTestContext()
-			c.Set(pluginruntime.ContextKeyPinnedRoute, pluginruntime.PinnedRoute{
-				Plugin: &pluginruntime.LoadedPlugin{Meta: pluginruntime.Meta{Key: "sync-images"}},
-				Route:  pluginruntime.Route{Method: http.MethodPost, Path: "/sync/images", Type: pluginruntime.RouteTypeSubmit, RetainResult: &retainFalse},
-			})
+			if tc.imageProtocol {
+				c.Set(pluginruntime.ContextKeyPinnedEndpoint, pluginruntime.PinnedEndpoint{Protocol: pluginruntime.ProtocolOpenAIImage})
+			} else {
+				c.Set(pluginruntime.ContextKeyPinnedRoute, pluginruntime.PinnedRoute{
+					Plugin: &pluginruntime.LoadedPlugin{Meta: pluginruntime.Meta{Key: "sync-images"}},
+					Route:  pluginruntime.Route{Method: http.MethodPost, Path: "/sync/images", Type: pluginruntime.RouteTypeSubmit, RetainResult: &retainFalse},
+				})
+			}
 			info := taskSubmissionRelayInfo(&taskSubmissionTestBilling{events: &events})
 			upstream := []byte(`{"data":[{"url":"https://cdn.example/a.png"}]}`)
 

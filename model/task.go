@@ -72,6 +72,9 @@ type Task struct {
 	// 禁止返回给用户，内部可能包含key等隐私信息
 	PrivateData TaskPrivateData `json:"-" gorm:"column:private_data;type:json"`
 	Data        json.RawMessage `json:"data" gorm:"type:json"`
+	// ContentErasedAt is when EraseOldTaskContent cleared the customer content
+	// of this task; 0 while it has not run for the task.
+	ContentErasedAt int64 `json:"-" gorm:"default:0;index"`
 }
 
 func (t *Task) SetData(data any) {
@@ -134,8 +137,10 @@ type TaskPrivateData struct {
 	PluginState json.RawMessage `json:"plugin_state,omitempty"`
 	// PollFailures counts consecutive unrecognized or transient poll outcomes.
 	PollFailures int `json:"poll_failures,omitempty"`
-	// ResultDiscarded marks an immediate result delivered inline by openai_image
-	// or a route with retainResult: false. Retrieval treats the task as missing.
+	// ResultDiscarded marks a result that is not stored: one delivered inline by
+	// openai_image or a route with retainResult: false, or one whose retention
+	// period is over. Task.Data and ResultURL then stay in memory only, and
+	// retrieval treats the task as missing.
 	ResultDiscarded bool `json:"result_discarded,omitempty"`
 	// CredentialAccount is the account of the plugin credential that
 	// submitted the task, which polls the task and fetches its content.
@@ -611,8 +616,17 @@ func (t *Task) Snapshot() taskSnapshot {
 
 func (Task *Task) Update() error {
 	var err error
-	err = DB.Save(Task).Error
+	err = DB.Omit(Task.unstoredColumns()...).Save(Task).Error
 	return err
+}
+
+// unstoredColumns names the columns an update must leave out: the upstream
+// snapshot of a discarded result holds customer content.
+func (t *Task) unstoredColumns() []string {
+	if t.PrivateData.ResultDiscarded {
+		return []string{"data"}
+	}
+	return nil
 }
 
 func (t *Task) UpdateQuota() error {
@@ -629,7 +643,7 @@ func (t *Task) UpdateQuota() error {
 // falls back to INSERT ON CONFLICT when the WHERE-guarded UPDATE matches
 // zero rows, which silently bypasses the CAS guard.
 func (t *Task) UpdateWithStatus(fromStatus TaskStatus) (bool, error) {
-	result := DB.Model(t).Where("status = ?", fromStatus).Select("*").Updates(t)
+	result := DB.Model(t).Where("status = ?", fromStatus).Select("*").Omit(t.unstoredColumns()...).Updates(t)
 	if result.Error != nil {
 		return false, result.Error
 	}

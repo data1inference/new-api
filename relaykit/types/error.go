@@ -95,6 +95,7 @@ type NewAPIError struct {
 	RelayError     any
 	skipRetry      bool
 	recordErrorLog *bool
+	fromUpstream   bool
 	errorType      ErrorType
 	errorCode      ErrorCode
 	StatusCode     int

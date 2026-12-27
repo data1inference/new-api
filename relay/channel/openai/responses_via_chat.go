@@ -1,6 +1,7 @@
 package openai
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -32,7 +33,7 @@ func OaiChatToResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 		return nil, types.NewOpenAIError(err, types.ErrorCodeBadResponseBody, http.StatusInternalServerError)
 	}
 	if oaiError := chatResp.GetOpenAIError(); oaiError != nil && oaiError.Type != "" {
-		return nil, types.WithOpenAIError(*oaiError, resp.StatusCode)
+		return nil, types.WithOpenAIError(*oaiError, resp.StatusCode, types.ErrOptionFromUpstream())
 	}
 
 	info.ObserveResponseModel(chatResp.Model)
@@ -129,14 +130,15 @@ func OaiChatToResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 		var errorResp dto.OpenAITextResponse
 		if err := common.UnmarshalJsonStr(data, &errorResp); err == nil {
 			if oaiError := errorResp.GetOpenAIError(); oaiError != nil && oaiError.Type != "" {
-				if failResponsesStream(fmt.Errorf("%s", oaiError.Message)) {
+				clientErr := types.WithOpenAIError(*oaiError, resp.StatusCode, types.ErrOptionFromUpstream()).ForClient(common.UpstreamAddresses(c)...)
+				if failResponsesStream(errors.New(clientErr.Error())) {
 					// The client got response.failed, so the request is never
 					// retried; the recorded error keeps the stream failed.
-					upstreamFailure = types.WithOpenAIError(*oaiError, http.StatusInternalServerError, types.ErrOptionWithSkipRetry())
+					upstreamFailure = types.WithOpenAIError(*oaiError, http.StatusInternalServerError, types.ErrOptionWithSkipRetry(), types.ErrOptionFromUpstream())
 					sr.Stop(upstreamFailure)
 					return
 				}
-				streamErr = types.WithOpenAIError(*oaiError, resp.StatusCode)
+				streamErr = types.WithOpenAIError(*oaiError, resp.StatusCode, types.ErrOptionFromUpstream())
 				stopStream(sr, streamErr)
 				return
 			}

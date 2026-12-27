@@ -95,9 +95,11 @@ func RecordRelayErrorLog(c *gin.Context, channelId int, err *types.NewAPIError, 
 	if c.Request != nil && c.Request.URL != nil {
 		other.SetPublic("request_path", c.Request.URL.Path)
 	}
-	other.SetPublic("error_type", err.GetErrorType())
-	other.SetPublic("error_code", err.GetErrorCode())
-	other.SetPublic("status_code", err.StatusCode)
+	upstreamURLs := common.UpstreamAddresses(c)
+	public := err.ForClient(upstreamURLs...)
+	other.SetPublic("error_type", public.GetErrorType())
+	other.SetPublic("error_code", public.GetErrorCode())
+	other.SetPublic("status_code", public.StatusCode)
 	if emptyFailure {
 		other.SetPublic("empty_failure", true)
 	}
@@ -110,5 +112,9 @@ func RecordRelayErrorLog(c *gin.Context, channelId int, err *types.NewAPIError, 
 		startTime = time.Now()
 	}
 	useTimeSeconds := int(time.Since(startTime).Seconds())
-	model.RecordErrorLog(c, userId, channelId, modelName, tokenName, err.MaskSensitiveErrorWithStatusCode(common.UpstreamAddresses(c)...), tokenId, useTimeSeconds, common.GetContextKeyBool(c, constant.ContextKeyIsStream), userGroup, other)
+	// The user reads this log too, so it holds the error the client received.
+	if public != err {
+		other.SetAdmin("upstream_error", err.MaskSensitiveErrorWithStatusCode(upstreamURLs...))
+	}
+	model.RecordErrorLog(c, userId, channelId, modelName, tokenName, public.MaskSensitiveErrorWithStatusCode(upstreamURLs...), tokenId, useTimeSeconds, common.GetContextKeyBool(c, constant.ContextKeyIsStream), userGroup, other)
 }

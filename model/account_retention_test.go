@@ -250,3 +250,122 @@ func TestEraseOldUsageRecordsKeepsMonthlyTotalsPaymentsAndLegalHold(t *testing.T
 		})
 	}
 }
+
+func TestEraseOldTaskContentClearsResultsAndKeepsBilling(t *testing.T) {
+	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			var driver gorm.Dialector = sqlite.Open(":memory:")
+			if dialect != "sqlite" {
+				variable := "TEST_" + strings.ToUpper(dialect) + "_DSN"
+				dsn := os.Getenv(variable)
+				if dsn == "" {
+					t.Skip(variable + " is not configured")
+				}
+				driver = mysql.Open(dsn)
+				if dialect == "postgres" {
+					driver = postgres.Open(dsn)
+				}
+			}
+			db, err := gorm.Open(driver, &gorm.Config{})
+			require.NoError(t, err)
+			sqlDB, err := db.DB()
+			require.NoError(t, err)
+			sqlDB.SetMaxOpenConns(1)
+			tables := []any{&User{}, &UserOAuthBinding{}, &Task{}, &Midjourney{}}
+			previousDB := DB
+			DB = db
+			t.Cleanup(func() {
+				DB = previousDB
+				assert.NoError(t, db.Migrator().DropTable(tables...))
+				assert.NoError(t, sqlDB.Close())
+			})
+			// A tasks table from the previous release gains the new column.
+			require.NoError(t, db.AutoMigrate(tables...))
+			require.NoError(t, db.Migrator().DropColumn(&Task{}, "content_erased_at"))
+			require.NoError(t, db.Exec("INSERT INTO tasks (task_id, user_id, status, quota, updated_at, data) VALUES ('legacy', 1, 'SUCCESS', 7, 1, ?)", []byte(`{"prompt":"secret"}`)).Error)
+			for range 2 {
+				require.NoError(t, db.AutoMigrate(tables...))
+			}
+
+			require.Equal(t, 1, createRetentionUser(t, "customer", time.Time{}, 0).Id)
+			held := createRetentionUser(t, "held", time.Time{}, 1)
+			cutoff := time.Now().Add(-48 * time.Hour)
+			newTask := func(id string, userID int, status TaskStatus, updatedAt time.Time) {
+				task := &Task{
+					TaskID: id, UserId: userID, Status: status, Quota: 7, Data: []byte(`{"prompt":"secret"}`),
+					Properties: Properties{Input: "secret", OriginModelName: "video-model"},
+					PrivateData: TaskPrivateData{
+						UpstreamTaskID: "upstream-" + id, ResultURL: "https://cdn.example/secret.mp4",
+						PluginState: []byte(`{"prompt":"secret"}`), RequestPlugins: &TaskRequestPlugins{Request: []byte(`{"prompt":"secret"}`)},
+					},
+				}
+				if status == TaskStatusSuccess {
+					task.FailReason = "https://cdn.example/secret.mp4"
+				}
+				require.NoError(t, task.Insert())
+				require.NoError(t, db.Model(task).UpdateColumn("updated_at", updatedAt.Unix()).Error)
+			}
+			old, recent := cutoff.Add(-time.Hour), cutoff.Add(time.Hour)
+			newTask("old", 1, TaskStatusSuccess, old)
+			newTask("old-failed", 1, TaskStatusFailure, old)
+			newTask("recent", 1, TaskStatusSuccess, recent)
+			newTask("running", 1, TaskStatusInProgress, old)
+			newTask("held", held.Id, TaskStatusSuccess, old)
+			for _, row := range []*Midjourney{
+				{MjId: "mj-old", UserId: 1, Status: "SUCCESS", SubmitTime: old.UnixMilli(), Prompt: "secret", ImageUrl: "secret", Quota: 7},
+				{MjId: "mj-recent", UserId: 1, Status: "SUCCESS", SubmitTime: recent.UnixMilli(), Prompt: "secret"},
+				{MjId: "mj-held", UserId: held.Id, Status: "SUCCESS", SubmitTime: old.UnixMilli(), Prompt: "secret"},
+			} {
+				require.NoError(t, row.Insert())
+			}
+
+			erased, err := EraseOldTaskContent(context.Background(), cutoff)
+			require.NoError(t, err)
+			assert.EqualValues(t, 4, erased)
+			erased, err = EraseOldTaskContent(context.Background(), cutoff)
+			require.NoError(t, err)
+			assert.Zero(t, erased, "each task is erased once")
+
+			for _, id := range []string{"legacy", "old", "old-failed", "recent", "running", "held"} {
+				var row Task
+				require.NoError(t, db.Where("task_id = ?", id).First(&row).Error)
+				stored, err := common.Marshal(map[string]any{"data": row.Data, "properties": row.Properties, "private": row.PrivateData, "reason": row.FailReason})
+				require.NoError(t, err)
+				gone := id == "legacy" || strings.HasPrefix(id, "old")
+				assert.Equal(t, !gone, strings.Contains(string(stored), "secret"), id)
+				assert.Equal(t, !gone, row.ResultRetrievable(), id)
+				assert.Equal(t, 7, row.Quota, id)
+				if id == "old" {
+					assert.Equal(t, "video-model", row.Properties.OriginModelName)
+					assert.Equal(t, "upstream-old", row.PrivateData.UpstreamTaskID)
+				}
+			}
+			var prompts []string
+			require.NoError(t, db.Model(&Midjourney{}).Order("id").Pluck("prompt", &prompts).Error)
+			assert.Equal(t, []string{"", "secret", "secret"}, prompts)
+		})
+	}
+}
+
+// A result that is not stored stays readable in memory, for the request that
+// is waiting for it, while every update leaves it out of the database.
+func TestDiscardedTaskResultIsNeverWritten(t *testing.T) {
+	truncateTables(t)
+	task := &Task{TaskID: "inline", Status: TaskStatusSubmitted, PrivateData: TaskPrivateData{ResultDiscarded: true}}
+	require.NoError(t, task.Insert())
+	task.Status, task.Quota = TaskStatusSuccess, 9
+	task.Data = []byte(`{"prompt":"secret"}`)
+	task.PrivateData.ResultURL = "https://cdn.example/secret.png"
+	won, err := task.UpdateWithStatus(TaskStatusSubmitted)
+	require.NoError(t, err)
+	require.True(t, won)
+	require.NoError(t, task.Update())
+	assert.JSONEq(t, `{"prompt":"secret"}`, string(task.Data))
+
+	var stored Task
+	require.NoError(t, DB.Where("task_id = ?", "inline").First(&stored).Error)
+	assert.Equal(t, TaskStatus(TaskStatusSuccess), stored.Status)
+	assert.Equal(t, 9, stored.Quota)
+	assert.Empty(t, stored.Data)
+	assert.Empty(t, stored.PrivateData.ResultURL)
+}
