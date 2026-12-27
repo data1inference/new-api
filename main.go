@@ -393,12 +393,13 @@ func InitResources() error {
 	common.StartSystemMonitor()
 
 	// Initialize i18n
+	i18n.EnableOnly(i18n.LangRu, i18n.LangEn)
 	err = i18n.Init()
 	if err != nil {
 		common.SysError(common.LogText("failed to initialize i18n: %s", err.Error()))
 		// Don't return error, i18n is not critical
 	} else {
-		common.SysLog(common.LogText("i18n initialized with languages: %s", strings.Join(i18n.SupportedLanguages(), ", ")))
+		common.SysLog(common.LogText("i18n initialized with languages: %s", i18n.LangRu+", "+i18n.LangEn))
 	}
 	// Register user language loader for lazy loading
 	i18n.SetUserLangLoader(model.GetUserLanguage)

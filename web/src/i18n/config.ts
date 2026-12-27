@@ -21,26 +21,14 @@ import LanguageDetector from 'i18next-browser-languagedetector'
 import { initReactI18next } from 'react-i18next'
 
 import {
-  convertDetectedLanguage,
   DEFAULT_INTERFACE_LANGUAGE,
+  INTERFACE_LANGUAGE_OPTIONS,
+  normalizeInterfaceLanguage,
 } from './languages'
 import en from './locales/en.json'
-import fr from './locales/fr.json'
-import ja from './locales/ja.json'
 import ru from './locales/ru.json'
-import vi from './locales/vi.json'
-import zhTW from './locales/zh-TW.json'
-import zhCN from './locales/zh.json'
 
-export const resources = {
-  en,
-  zhCN,
-  fr,
-  ru,
-  ja,
-  vi,
-  zhTW,
-} as const
+export const resources = { en, ru } as const
 
 const languageDetector = new LanguageDetector()
 languageDetector.addDetector({
@@ -54,7 +42,7 @@ i18n
   .init({
     resources,
     fallbackLng: 'en',
-    supportedLngs: ['en', 'zhCN', 'fr', 'ru', 'ja', 'vi', 'zhTW'],
+    supportedLngs: INTERFACE_LANGUAGE_OPTIONS.map((language) => language.code),
     load: 'currentOnly',
     nsSeparator: false, // Allow literal colons in keys (e.g., URLs, labels)
     debug: import.meta.env.DEV,
@@ -66,9 +54,8 @@ i18n
       // use an English or Belarusian browser and still expect Russian.
       order: ['localStorage', 'defaultLanguage'],
       caches: ['localStorage'],
-      // Older visits may have stored `zh-CN`/`zh-TW`/`zh`; map them onto our
-      // `zhCN`/`zhTW` codes.
-      convertDetectedLanguage,
+      // Older visits may have stored a language that is no longer offered.
+      convertDetectedLanguage: normalizeInterfaceLanguage,
     },
   })
 

@@ -97,8 +97,11 @@ func T(c *gin.Context, key string, args ...map[string]any) string {
 // Translate translates a message key for the specified language. An empty
 // language means the reader stated none and gets common.DefaultLanguage.
 func Translate(lang, key string, args ...map[string]any) string {
-	if lang == "" {
+	if lang == "" || !IsSupported(lang) {
 		lang = common.DefaultLanguage
+	}
+	if !IsSupported(lang) {
+		lang = DefaultLang
 	}
 	loc := GetLocalizer(lang)
 
@@ -185,6 +188,9 @@ func ParseAcceptLanguage(header string) string {
 	if first == "" || first == "*" {
 		return ""
 	}
+	if !IsSupported(first) {
+		return ""
+	}
 	return normalizeLang(first)
 }
 
@@ -210,13 +216,23 @@ func normalizeLang(lang string) string {
 	}
 }
 
-// SupportedLanguages returns a list of supported language codes
+// enabledLanguages are the languages readers can get. Tests and tools keep all
+// locales; the server narrows them at startup.
+var enabledLanguages = SupportedLanguages()
+
+// EnableOnly limits messages to the given languages. A reader who states
+// another one is treated as having stated none. Call it before serving requests.
+func EnableOnly(languages ...string) {
+	enabledLanguages = languages
+}
+
+// SupportedLanguages returns the languages that have a locale file
 func SupportedLanguages() []string {
 	return []string{LangZhCN, LangZhTW, LangEn, LangRu}
 }
 
-// IsSupported checks if a language code is supported
+// IsSupported checks if a language code is enabled
 func IsSupported(lang string) bool {
 	lang = normalizeLang(lang)
-	return slices.Contains(SupportedLanguages(), lang)
+	return slices.Contains(enabledLanguages, lang)
 }

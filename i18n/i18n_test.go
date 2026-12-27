@@ -119,6 +119,35 @@ func TestBackendMessageLanguage(t *testing.T) {
 	}
 }
 
+// The server enables Russian and English only. A saved or stated language that
+// is switched off counts as none and gives DEFAULT_LANGUAGE.
+func TestOnlyEnabledLanguages(t *testing.T) {
+	require.NoError(t, Init())
+	EnableOnly(LangRu, LangEn)
+	common.DefaultLanguage = "ru"
+	t.Cleanup(func() {
+		EnableOnly(SupportedLanguages()...)
+		common.DefaultLanguage = ""
+	})
+	const russian = "Недостаточно средств на балансе, остаток: 1"
+	const english = "Insufficient user quota, remaining quota: 1"
+	for _, tc := range []struct{ saved, header, want string }{
+		{"zhCN", "", russian},
+		{"", "zh-CN,zh;q=0.9", russian},
+		{"zhTW", "en-US", english},
+		{"en", "zh-CN", english},
+	} {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest("GET", "/", nil)
+		c.Request.Header.Set("Accept-Language", tc.header)
+		c.Set(string(constant.ContextKeyUserSetting), dto.UserSetting{Language: tc.saved})
+		assert.Equal(t, tc.want, T(c, MsgQuotaUserInsufficient, map[string]any{"Remaining": "1"}), tc)
+	}
+	assert.Equal(t, russian, Translate("zhTW", MsgQuotaUserInsufficient, map[string]any{"Remaining": "1"}))
+	common.DefaultLanguage = "zh-CN"
+	assert.Equal(t, english, Translate("", MsgQuotaUserInsufficient, map[string]any{"Remaining": "1"}))
+}
+
 // A key missing from a locale, or a template that does not parse, reaches
 // clients as the raw key.
 func TestLocalesRenderEveryKey(t *testing.T) {
