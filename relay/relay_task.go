@@ -496,9 +496,14 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 
 	info.PriceData.Quota = finalQuota
 
+	taskData := parsed.TaskData
+	if retainer, ok := adaptor.(service.TaskDataRetainer); ok && !retainer.RetainsTaskData() {
+		taskData = nil
+	}
+
 	return &TaskSubmitResult{
 		UpstreamTaskID: parsed.UpstreamTaskID,
-		TaskData:       parsed.TaskData,
+		TaskData:       taskData,
 		ClientResponse: parsed.ClientResponse,
 		Platform:       platform,
 		Quota:          finalQuota,

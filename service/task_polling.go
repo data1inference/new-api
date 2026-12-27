@@ -35,6 +35,12 @@ type TaskPollingAdaptor interface {
 	AdjustBillingOnComplete(task *model.Task, taskResult *relaycommon.TaskInfo) int
 }
 
+// TaskDataRetainer is an adaptor that may forbid storing the upstream replies
+// of its tasks.
+type TaskDataRetainer interface {
+	RetainsTaskData() bool
+}
+
 type BatchTaskPollingAdaptor interface {
 	TaskPollingAdaptor
 	FetchMode() string
@@ -427,7 +433,9 @@ func pollTaskBatch(ctx context.Context, adaptor BatchTaskPollingAdaptor, channel
 		if responseItem.TaskInfo.Status == model.TaskStatusSuccess {
 			task.Progress = "100%"
 		}
-		if responseItem.Data != nil {
+		if retainer, ok := adaptor.(TaskDataRetainer); ok && !retainer.RetainsTaskData() {
+			task.Data = nil
+		} else if responseItem.Data != nil {
 			task.SetData(responseItem.Data)
 		} else if task.Status == model.TaskStatusSuccess || task.Status == model.TaskStatusFailure {
 			logger.LogWarn(ctx, common.LogText(
@@ -625,6 +633,9 @@ func updateVideoSingleTask(ctx context.Context, adaptor TaskPollingAdaptor, ch *
 	}
 
 	task.Data = redactVideoResponseBody(responseBody)
+	if retainer, ok := adaptor.(TaskDataRetainer); ok && !retainer.RetainsTaskData() {
+		task.Data = nil
+	}
 	if len(taskResult.PluginState) > 0 {
 		task.PrivateData.PluginState = taskResult.PluginState
 	}

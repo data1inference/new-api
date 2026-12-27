@@ -79,31 +79,34 @@ func (t *LocalizedText) UnmarshalJSON(data []byte) error {
 }
 
 type Meta struct {
-	RequiredCapabilities []string                    `json:"requiredCapabilities,omitempty"`
-	SubmitResponseTypes  []string                    `json:"submitResponseTypes,omitempty"`
-	SortPriority         int                         `json:"sortPriority,omitempty"`
-	Website              string                      `json:"website,omitempty"`
-	APIVersion           int                         `json:"apiVersion"`
-	Key                  string                      `json:"key"`
-	Name                 string                      `json:"name"`
-	NameI18n             LocalizedText               `json:"name_i18n,omitempty"` // the locales of a name given as an object; Name is its en text
-	Icon                 string                      `json:"icon,omitempty"`
-	Description          LocalizedText               `json:"description,omitempty"`
-	Version              string                      `json:"version"`
-	Author               AuthorMeta                  `json:"author"`
-	BaseURL              string                      `json:"baseUrl,omitempty"`
-	ChannelTypes         []int                       `json:"channelTypes,omitempty"`
-	Models               []string                    `json:"models"`
-	FetchMode            string                      `json:"fetchMode"`
-	AllowedHosts         []string                    `json:"allowedHosts"`
-	Upstreams            []string                    `json:"upstreams,omitempty"`
-	EarlyNativeError     bool                        `json:"earlyNativeError,omitempty"`
-	Routes               []Route                     `json:"routes"`
-	Protocols            []ProtocolClaim             `json:"protocols"`
-	UsageSchema          map[string]UsageFieldSchema `json:"usageSchema,omitempty"`
-	UsageExamples        []UsageExample              `json:"usageExamples,omitempty"`
-	UsageProfiles        []UsageProfile              `json:"usageProfiles,omitempty"`
-	Auth                 AuthMeta                    `json:"auth"`
+	RequiredCapabilities []string      `json:"requiredCapabilities,omitempty"`
+	SubmitResponseTypes  []string      `json:"submitResponseTypes,omitempty"`
+	SortPriority         int           `json:"sortPriority,omitempty"`
+	Website              string        `json:"website,omitempty"`
+	APIVersion           int           `json:"apiVersion"`
+	Key                  string        `json:"key"`
+	Name                 string        `json:"name"`
+	NameI18n             LocalizedText `json:"name_i18n,omitempty"` // the locales of a name given as an object; Name is its en text
+	Icon                 string        `json:"icon,omitempty"`
+	Description          LocalizedText `json:"description,omitempty"`
+	Version              string        `json:"version"`
+	Author               AuthorMeta    `json:"author"`
+	BaseURL              string        `json:"baseUrl,omitempty"`
+	ChannelTypes         []int         `json:"channelTypes,omitempty"`
+	Models               []string      `json:"models"`
+	FetchMode            string        `json:"fetchMode"`
+	AllowedHosts         []string      `json:"allowedHosts"`
+	Upstreams            []string      `json:"upstreams,omitempty"`
+	EarlyNativeError     bool          `json:"earlyNativeError,omitempty"`
+	// RetainTaskData, when explicitly false, tells the host to store no
+	// upstream reply of a task.
+	RetainTaskData *bool                       `json:"retainTaskData,omitempty"`
+	Routes         []Route                     `json:"routes"`
+	Protocols      []ProtocolClaim             `json:"protocols"`
+	UsageSchema    map[string]UsageFieldSchema `json:"usageSchema,omitempty"`
+	UsageExamples  []UsageExample              `json:"usageExamples,omitempty"`
+	UsageProfiles  []UsageProfile              `json:"usageProfiles,omitempty"`
+	Auth           AuthMeta                    `json:"auth"`
 	// Relay is the provider part: the Advanced Custom routes a type-61
 	// channel bound to the plugin serves.
 	Relay []dto.AdvancedCustomRoute `json:"relay,omitempty"`
@@ -790,7 +793,7 @@ func CompilePlugin(source string, options Options) (*LoadedPlugin, error) {
 }
 
 // A provider without a task part may declare routes only for reads.
-var taskOnlyMetaFields = []string{"routes", "protocols", "fetchMode", "submitResponseTypes", "usageSchema", "usageExamples", "usageProfiles", "auth", "channelTypes", "upstreams", "earlyNativeError"}
+var taskOnlyMetaFields = []string{"routes", "protocols", "fetchMode", "submitResponseTypes", "usageSchema", "usageExamples", "usageProfiles", "auth", "channelTypes", "upstreams", "earlyNativeError", "retainTaskData"}
 
 // ProviderHooks are the optional credential, relay and channel exports of a
 // plugin.
@@ -953,7 +956,7 @@ func (e *UnknownMetaFieldError) Error() string {
 // v1.schema.json.
 var metaFields = []string{
 	"requiredCapabilities", "submitResponseTypes", "sortPriority", "website", "apiVersion", "key", "name", "icon",
-	"description", "version", "author", "baseUrl", "channelTypes", "models", "fetchMode", "allowedHosts", "upstreams", "earlyNativeError",
+	"description", "version", "author", "baseUrl", "channelTypes", "models", "fetchMode", "allowedHosts", "upstreams", "earlyNativeError", "retainTaskData",
 	"routes", "protocols", "usageSchema", "usageExamples", "usageProfiles", "auth", "relay", "configSchema", "optional",
 	"scope", "samples", "channelConfig", "keyHint",
 }
@@ -1080,6 +1083,13 @@ func decodeMeta(value any) (Meta, error) {
 			return Meta{}, fmt.Errorf("plugin meta earlyNativeError must be a boolean")
 		}
 	}
+	if value, exists := object["retainTaskData"]; exists {
+		retain, isBool := value.(bool)
+		if !isBool {
+			return Meta{}, fmt.Errorf("plugin meta retainTaskData must be a boolean")
+		}
+		meta.RetainTaskData = &retain
+	}
 	meta.Routes, err = decodeRoutes(object["routes"])
 	if err != nil {
 		return Meta{}, err
@@ -1090,6 +1100,9 @@ func decodeMeta(value any) (Meta, error) {
 	meta.Protocols, err = decodeProtocolClaims(object, "protocols")
 	if err != nil {
 		return Meta{}, err
+	}
+	if meta.RetainTaskData != nil && !*meta.RetainTaskData && slices.ContainsFunc(meta.Protocols, func(claim ProtocolClaim) bool { return claim.Name == ProtocolOpenAIImage }) {
+		return Meta{}, fmt.Errorf("plugin meta retainTaskData: false cannot be combined with openai_image")
 	}
 	if usageSchema, exists := object["usageSchema"]; exists {
 		meta.UsageSchema, err = decodeUsageSchema(usageSchema)

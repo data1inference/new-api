@@ -654,7 +654,12 @@ func (a *TaskAdaptor) ParseResponse(c *gin.Context, resp *http.Response, info *r
 
 func (a *TaskAdaptor) GetModelList() []string { return append([]string(nil), a.plugin.Meta.Models...) }
 func (a *TaskAdaptor) GetChannelName() string { return a.plugin.Meta.Name }
-func (a *TaskAdaptor) FetchMode() string      { return a.plugin.Meta.FetchMode }
+
+// RetainsTaskData reports whether the upstream replies of a task may be stored.
+func (a *TaskAdaptor) RetainsTaskData() bool {
+	return a.plugin.Meta.RetainTaskData == nil || *a.plugin.Meta.RetainTaskData
+}
+func (a *TaskAdaptor) FetchMode() string { return a.plugin.Meta.FetchMode }
 
 func (a *TaskAdaptor) FetchBatchTasks(baseURL, key string, tasks []*model.Task, proxy string) (*http.Response, error) {
 	// The host batches only tasks one credential account submitted, so the
