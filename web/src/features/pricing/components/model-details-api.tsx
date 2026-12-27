@@ -351,6 +351,7 @@ function buildEmbeddingSample(lang: Lang, ctx: SampleContext): string {
   ].join('\n')
 }
 
+// Image replies carry either the image itself (b64_json) or a link (url).
 function buildImageSample(lang: Lang, ctx: SampleContext): string {
   const url = `${ctx.baseUrl}${ctx.endpointPath}`
   const prompt = 'A serene koi pond at sunset, ukiyo-e style.'
@@ -370,6 +371,8 @@ function buildImageSample(lang: Lang, ctx: SampleContext): string {
   }
   if (lang === 'python') {
     return [
+      'import base64',
+      '',
       'from openai import OpenAI',
       '',
       `client = OpenAI(base_url="${ctx.baseUrl}/v1", api_key="<YOUR_API_KEY>")`,
@@ -381,11 +384,17 @@ function buildImageSample(lang: Lang, ctx: SampleContext): string {
       `    n=1,`,
       ')',
       '',
-      'print(response.data[0].url)',
+      'image = response.data[0]',
+      'if image.b64_json:',
+      '    with open("image.png", "wb") as file:',
+      '        file.write(base64.b64decode(image.b64_json))',
+      'else:',
+      '    print(image.url)',
     ].join('\n')
   }
   if (lang === 'typescript') {
     return [
+      `import { writeFile } from 'node:fs/promises'`,
       `import OpenAI from 'openai'`,
       '',
       `const client = new OpenAI({`,
@@ -400,10 +409,17 @@ function buildImageSample(lang: Lang, ctx: SampleContext): string {
       `  n: 1,`,
       `})`,
       '',
-      `console.log(response.data[0].url)`,
+      `const image = response.data?.[0]`,
+      `if (image?.b64_json) {`,
+      `  await writeFile('image.png', Buffer.from(image.b64_json, 'base64'))`,
+      `} else {`,
+      `  console.log(image?.url)`,
+      `}`,
     ].join('\n')
   }
   return [
+    `import { writeFile } from 'node:fs/promises'`,
+    '',
     `const response = await fetch('${url}', {`,
     `  method: 'POST',`,
     `  headers: {`,
@@ -419,7 +435,12 @@ function buildImageSample(lang: Lang, ctx: SampleContext): string {
     `})`,
     '',
     `const data = await response.json()`,
-    `console.log(data.data[0].url)`,
+    `const image = data.data[0]`,
+    `if (image.b64_json) {`,
+    `  await writeFile('image.png', Buffer.from(image.b64_json, 'base64'))`,
+    `} else {`,
+    `  console.log(image.url)`,
+    `}`,
   ].join('\n')
 }
 

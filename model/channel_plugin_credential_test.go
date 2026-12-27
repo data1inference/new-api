@@ -267,6 +267,45 @@ func TestPricingProviderChannelUsesRelayRoutes(t *testing.T) {
 	assert.Equal(t, common.GetEndpointTypesByChannelType(constant.ChannelTypeTaskPlugin, "gpt-4o"), byModel["gpt-4o"], "without its plugin the channel has no relay routes")
 }
 
+const imagePluginSource = `
+export const meta = {apiVersion: 1, key: "%KEY%", name: "Images", version: "1.0.0", author: {name: "Test"},
+  models: ["painter", "gpt-image-test", "clip"], fetchMode: "per_task",
+  protocols: [{name: "openai_image", models: ["painter", "gpt-image-test"]}]};
+export function buildSubmitRequest(ctx) { return {url: ctx.baseUrl + "/submit"}; }
+export function parseSubmitResponse() { return {taskId: "id"}; }
+export function buildQueryRequest(ctx) { return {url: ctx.baseUrl + "/query"}; }
+export function parseTaskResult() { return {status: "SUCCESS"}; }
+export const protocols = {openai_image: {decodeRequest(ctx) { return ctx.requestBody; }, render() { return {data: []}; }}};
+`
+
+// A model a task plugin serves through the Images API is listed as an image
+// model whatever its name, and not as a chat model. Other channels that offer
+// a model with the same name keep their own endpoints.
+func TestPricingTaskPluginImageModelsUseProtocolClaim(t *testing.T) {
+	resetPricingEndpointTestTables(t)
+	registerModelTestPlugin(t, imagePluginSource, "pricing-images")
+	setting := `{"task_plugin_key":"pricing-images"}`
+	require.NoError(t, DB.Create(&Channel{Id: 970011, Type: constant.ChannelTypeTaskPlugin, Key: "k", Status: common.ChannelStatusEnabled, Name: "images", Setting: &setting}).Error)
+	for _, name := range []string{"painter", "gpt-image-test", "clip"} {
+		insertPricingEndpointAbility(t, 970011, name)
+	}
+
+	for _, memoryCache := range []bool{true, false} {
+		common.MemoryCacheEnabled = memoryCache
+		InvalidatePricingCache()
+		byModel := pricingEndpointTypesByModel(t)
+		assert.Equal(t, []constant.EndpointType{constant.EndpointTypeImageGeneration}, byModel["painter"], "memory cache %v", memoryCache)
+		assert.Equal(t, []constant.EndpointType{constant.EndpointTypeImageGeneration}, byModel["gpt-image-test"], "memory cache %v", memoryCache)
+		assert.Equal(t, common.GetEndpointTypesByChannelType(constant.ChannelTypeTaskPlugin, "clip"), byModel["clip"],
+			"memory cache %v: a model outside the claim keeps the default", memoryCache)
+	}
+
+	require.NoError(t, DB.Create(&Channel{Id: 970012, Type: constant.ChannelTypeOpenAI, Key: "k", Status: common.ChannelStatusEnabled, Name: "openai"}).Error)
+	insertPricingEndpointAbility(t, 970012, "painter")
+	InvalidatePricingCache()
+	assert.ElementsMatch(t, []constant.EndpointType{constant.EndpointTypeImageGeneration, constant.EndpointTypeOpenAI}, pricingEndpointTypesByModel(t)["painter"])
+}
+
 func TestPricingConversionOfProviderChannelModels(t *testing.T) {
 	truncateTables(t)
 	require.NoError(t, DB.AutoMigrate(&Option{}))
