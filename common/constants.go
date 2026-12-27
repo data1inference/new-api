@@ -48,6 +48,8 @@ const (
 	DefaultUserSessionIssuanceWindowSeconds = 24 * 60 * 60
 	DefaultUserSessionRevokedRetentionDays  = 7
 	DefaultUserSessionHourlyAlertThreshold  = 5000
+	DefaultDeletedAccountRetentionMonths    = 12
+	DefaultPersonalAuditLogRetentionMonths  = 12
 )
 
 var (
@@ -56,6 +58,10 @@ var (
 	UserSessionIssuanceWindowSeconds = int64(DefaultUserSessionIssuanceWindowSeconds)
 	UserSessionRevokedRetentionDays  = DefaultUserSessionRevokedRetentionDays
 	UserSessionHourlyAlertThreshold  = DefaultUserSessionHourlyAlertThreshold
+	// DeletedAccountRetentionMonths is how long a deleted account is kept before
+	// it is erased; PersonalAuditLogRetentionMonths is the same for sign-in records.
+	DeletedAccountRetentionMonths   = DefaultDeletedAccountRetentionMonths
+	PersonalAuditLogRetentionMonths = DefaultPersonalAuditLogRetentionMonths
 )
 
 var OptionMap map[string]string

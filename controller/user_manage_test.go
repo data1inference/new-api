@@ -69,7 +69,7 @@ func setupManageUserTestDB(t *testing.T) *gorm.DB {
 			}
 		}
 	})
-	require.NoError(t, db.AutoMigrate(&model.User{}, &model.UserSession{}, &model.CasbinRule{}, &model.AuthzRole{}, &model.AuthFlow{}, &model.TwoFA{}, &model.PasskeyCredential{}, &model.UserAccessToken{}))
+	require.NoError(t, db.AutoMigrate(&model.User{}, &model.UserSession{}, &model.CasbinRule{}, &model.AuthzRole{}, &model.AuthFlow{}, &model.TwoFA{}, &model.PasskeyCredential{}, &model.UserAccessToken{}, &model.UserOAuthBinding{}, &model.ExternalIdentityClaim{}))
 	require.NoError(t, logDB.AutoMigrate(&model.Log{}, &model.AuditLog{}))
 	versionQuery := "SELECT version()"
 	if dialect == "sqlite" {
@@ -226,6 +226,50 @@ func TestManageUserDeleteReturnsImmediatelyAndUnknownActionFails(t *testing.T) {
 	require.NoError(t, db.First(&unchanged, unchanged.Id).Error)
 	assert.EqualValues(t, 1, unchanged.AuthVersion)
 	assert.Equal(t, common.UserStatusEnabled, unchanged.Status)
+}
+
+func TestManageUserLegalHoldIsSuperAdministratorOnlyAndCoversDeletedAccounts(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	user := model.User{
+		Username: "managed-hold-user", Password: "password", Role: common.RoleCommonUser,
+		Status: common.UserStatusEnabled, Group: "default", AuthVersion: 1, AffCode: "hold-aff",
+	}
+	require.NoError(t, db.Create(&user).Error)
+	_, err := model.DeleteUserById(user.Id)
+	require.NoError(t, err)
+
+	body := fmt.Sprintf(`{"id":%d,"action":"legal_hold"}`, user.Id)
+	identity, proof := manageUserProof(t, db, service.VerificationOperation{Scope: service.VerificationScopeAdminUserManage, Context: []byte(fmt.Sprintf(`{"user_id":%d,"action":"legal_hold"}`, user.Id))})
+
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	c.Request = httptest.NewRequest(http.MethodPost, "/api/user/manage", strings.NewReader(body))
+	c.Request.Header.Set("X-Security-Proof", proof)
+	c.Set("id", identity.UserID)
+	c.Set("role", common.RoleAdminUser)
+	ManageUser(c)
+	assert.Contains(t, recorder.Body.String(), "Only the super administrator can change a legal hold")
+
+	recorder = performVerifiedManageUserRequest(t, body, identity, "")
+	assert.NotContains(t, recorder.Body.String(), `"success":true`)
+	var stored model.User
+	require.NoError(t, db.Unscoped().First(&stored, user.Id).Error)
+	assert.Zero(t, stored.LegalHoldAt)
+
+	recorder = performVerifiedManageUserRequest(t, body, identity, proof)
+	assert.Contains(t, recorder.Body.String(), `"success":true`)
+	require.NoError(t, db.Unscoped().First(&stored, user.Id).Error)
+	assert.Positive(t, stored.LegalHoldAt)
+
+	for role, visible := range map[int]bool{common.RoleRootUser: true, common.RoleAdminUser: false} {
+		recorder = httptest.NewRecorder()
+		c, _ = gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodGet, "/api/user/", nil)
+		c.Set("role", role)
+		GetAllUsers(c)
+		assert.Contains(t, recorder.Body.String(), "managed-hold-user")
+		assert.Equal(t, visible, strings.Contains(recorder.Body.String(), "legal_hold_at"), "role %d", role)
+	}
 }
 
 func createQuotaTestOperator(t *testing.T, db *gorm.DB, role int) model.User {

@@ -381,6 +381,7 @@ func GetAllUsers(c *gin.Context) {
 	}
 
 	pageInfo.SetTotal(int(total))
+	hideLegalHolds(c, users...)
 	pageInfo.SetItems(users)
 
 	common.ApiSuccess(c, pageInfo)
@@ -411,6 +412,7 @@ func SearchUsers(c *gin.Context) {
 	}
 
 	pageInfo.SetTotal(int(total))
+	hideLegalHolds(c, users...)
 	pageInfo.SetItems(users)
 	common.ApiSuccess(c, pageInfo)
 	return
@@ -418,6 +420,16 @@ func SearchUsers(c *gin.Context) {
 
 func canManageTargetRole(myRole int, targetRole int) bool {
 	return myRole == common.RoleRootUser || myRole > targetRole
+}
+
+// hideLegalHolds keeps official requests known to the super administrator only.
+func hideLegalHolds(c *gin.Context, users ...*model.User) {
+	if c.GetInt("role") == common.RoleRootUser {
+		return
+	}
+	for _, user := range users {
+		user.LegalHoldAt = 0
+	}
 }
 
 func GetUser(c *gin.Context) {
@@ -437,6 +449,7 @@ func GetUser(c *gin.Context) {
 		return
 	}
 	user.AdminPermissions = authz.Capabilities(user.Id, user.Role)
+	hideLegalHolds(c, user)
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -982,10 +995,14 @@ func DeleteUser(c *gin.Context) {
 	if authorization == nil {
 		return
 	}
-	revokedAccessTokens, err := model.HardDeleteUserById(id)
+	// The account is closed now and erased after the retention period.
+	revokedAccessTokens, err := model.DeleteUserById(id)
 	if err != nil {
 		common.ApiError(c, err)
 		return
+	}
+	if err := model.InvalidateUserTokensCache(id); err != nil {
+		common.SysLog(common.LogText("failed to invalidate tokens cache for user %d: %s", id, err.Error()))
 	}
 	recordManageAuditFor(c, originUser.Id, "user.delete", map[string]any{
 		"username":              originUser.Username,
@@ -1025,6 +1042,9 @@ func DeleteSelf(c *gin.Context) {
 		return
 	}
 	succeeded = true
+	if err := model.InvalidateUserTokensCache(identity.UserID); err != nil {
+		common.SysLog(common.LogText("failed to invalidate tokens cache for user %d: %s", identity.UserID, err.Error()))
+	}
 	service.ClearRefreshCookie(c)
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -1187,6 +1207,30 @@ func ManageUser(c *gin.Context) {
 			"id":                    user.Id,
 			"verification_method":   authorization.Method,
 			"revoked_access_tokens": revokedAccessTokens,
+		})
+		c.JSON(http.StatusOK, gin.H{
+			"success": true,
+			"message": "",
+		})
+		return
+	case "legal_hold", "release_legal_hold":
+		if myRole != common.RoleRootUser {
+			common.ApiErrorT(c, "Only the super administrator can change a legal hold")
+			return
+		}
+		authorization := requireAdminUserProof(c, service.VerificationScopeAdminUserManage, service.AdminUserManageContext{UserID: user.Id, Action: req.Action})
+		if authorization == nil {
+			return
+		}
+		if err := model.SetUserLegalHold(user.Id, req.Action == "legal_hold"); err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		recordManageAuditFor(c, user.Id, "user.manage", map[string]any{
+			"action":              req.Action,
+			"username":            user.Username,
+			"id":                  user.Id,
+			"verification_method": authorization.Method,
 		})
 		c.JSON(http.StatusOK, gin.H{
 			"success": true,

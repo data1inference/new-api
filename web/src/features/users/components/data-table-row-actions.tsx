@@ -28,6 +28,7 @@ import {
   ShieldAlert,
   Link2,
   CreditCard,
+  Scale,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -49,7 +50,9 @@ import {
 import type { AdminUserManageAction } from '@/features/auth/secure-verification'
 import { UserSubscriptionsDialog } from '@/features/subscriptions/components/dialogs/user-subscriptions-dialog'
 import { handleServerError } from '@/lib/handle-server-error'
+import { ROLE } from '@/lib/roles'
 import { AuthOperationError } from '@/lib/secure-verification'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { manageUser, resetUserPasskey, resetUserTwoFA } from '../api'
 import {
@@ -68,6 +71,8 @@ const MANAGE_ACTION_TITLES: Record<AdminUserManageAction, string> = {
   enable: 'Verify to enable user',
   promote: 'Verify to promote user',
   demote: 'Verify to demote user',
+  legal_hold: 'Verify to place a legal hold',
+  release_legal_hold: 'Verify to release the legal hold',
 }
 
 interface DataTableRowActionsProps {
@@ -84,6 +89,9 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
     requestVerification,
     verificationActive,
   } = useUsers()
+  const canManageLegalHold = useAuthStore(
+    (state) => state.auth.user?.role === ROLE.SUPER_ADMIN
+  )
   const [resetPasskeyOpen, setResetPasskeyOpen] = useState(false)
   const [resetTwoFAOpen, setResetTwoFAOpen] = useState(false)
   const [bindingDialogOpen, setBindingDialogOpen] = useState(false)
@@ -188,8 +196,29 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const isAdmin = user.role >= USER_ROLE.ADMIN
   const isRoot = user.role === USER_ROLE.ROOT
 
+  const legalHoldItem = canManageLegalHold && (
+    <DropdownMenuItem
+      onClick={() =>
+        handleManage(user.legal_hold_at ? 'release_legal_hold' : 'legal_hold')
+      }
+    >
+      {user.legal_hold_at ? t('Release legal hold') : t('Place legal hold')}
+      <DropdownMenuShortcut>
+        <Scale size={16} />
+      </DropdownMenuShortcut>
+    </DropdownMenuItem>
+  )
+
   if (isUserDeleted(user)) {
-    return null
+    if (!legalHoldItem) return null
+    return (
+      <DataTableRowActionMenu
+        ariaLabel={t('Open menu')}
+        contentClassName='w-56'
+      >
+        {legalHoldItem}
+      </DataTableRowActionMenu>
+    )
   }
 
   return (
@@ -212,7 +241,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
 
       <DataTableRowActionMenu
         ariaLabel={t('Open menu')}
-        contentClassName='w-48'
+        contentClassName='w-56'
       >
         {isDisabled ? (
           <DropdownMenuItem onClick={() => handleManage('enable')}>
@@ -305,6 +334,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
 
         <DropdownMenuSeparator />
 
+        {legalHoldItem}
         <DropdownMenuItem
           onClick={handleDelete}
           className='text-destructive focus:text-destructive'
