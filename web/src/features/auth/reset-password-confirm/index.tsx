@@ -141,6 +141,7 @@ export function ResetPasswordConfirm({
               value={email || ''}
               disabled
               placeholder={t('Waiting for email...')}
+              className='h-12 rounded-none'
             />
           </div>
 
@@ -152,12 +153,13 @@ export function ResetPasswordConfirm({
                   id='password'
                   value={newPassword}
                   disabled
-                  className='font-mono'
+                  className='h-12 rounded-none font-mono'
                 />
                 <Button
                   type='button'
                   size='icon'
                   variant='outline'
+                  className='size-12 rounded-none'
                   onClick={handleCopy}
                 >
                   {copied ? (
@@ -174,7 +176,7 @@ export function ResetPasswordConfirm({
           )}
 
           <Button
-            className='w-full'
+            className='h-12 w-full rounded-none'
             onClick={
               newPassword
                 ? () => navigate({ to: '/sign-in', replace: true })

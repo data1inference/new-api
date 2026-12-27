@@ -332,7 +332,6 @@ export function UserAuthForm({
         status={status}
         redirectTo={redirectTo}
         risksShownAbove={passwordLoginEnabled && isTurnstileEnabled}
-        square
         disabled={isLoading || (requiresLegalConsent && !agreedToLegal)}
         onWeChatLogin={hasWeChatLogin ? handleOpenWeChatDialog : undefined}
         isWeChatLoading={isWeChatSubmitting}

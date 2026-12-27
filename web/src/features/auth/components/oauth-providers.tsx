@@ -45,8 +45,6 @@ type OAuthProvidersProps = {
   isWeChatLoading?: boolean
   redirectTo?: string
   risksShownAbove?: boolean
-  /** Square corners, as on the sign-in page. */
-  square?: boolean
 }
 
 type ProviderButton = {
@@ -79,7 +77,6 @@ export function OAuthProviders({
   isWeChatLoading = false,
   redirectTo,
   risksShownAbove,
-  square = false,
 }: OAuthProvidersProps) {
   const { t } = useTranslation()
   const {
@@ -203,7 +200,7 @@ export function OAuthProviders({
           purpose='google_github'
           consent={transferConsent}
           risksShownAbove={risksShownAbove}
-          className={square ? 'rounded-none' : undefined}
+          className='rounded-none'
         />
       )}
 
@@ -216,10 +213,7 @@ export function OAuthProviders({
               type='button'
               disabled={disabled || isLoading || extraDisabled}
               onClick={onClick}
-              className={cn(
-                'h-11 w-full justify-center gap-2 rounded-lg',
-                square && 'rounded-none'
-              )}
+              className='h-11 w-full justify-center gap-2 rounded-none'
             >
               {icon}
               {label}
