@@ -53,6 +53,12 @@ func TestPublicEmailDeliveryRequiresEnabledFlowAndTurnstile(t *testing.T) {
 	})
 	common.RedisEnabled, common.RDB = true, client
 	common.OptionMap = map[string]string{"EmailProvider": "resend", "ResendApiKey": "test-key", "ResendFrom": "sender@example.org"}
+	require.NoError(t, model.DB.AutoMigrate(&model.TransferConsent{}))
+	const consentID = "0b6f0c0e-5d0f-4c56-9d35-0d6b6a3f7a11"
+	require.NoError(t, model.RecordTransferConsent(&model.TransferConsent{
+		ConsentId: consentID, Purpose: model.TransferConsentPurposeCloudflare, Granted: true,
+		TextVersion: model.TransferConsentTextVersion, CreatedAt: common.GetTimestamp(),
+	}))
 	engine := gin.New()
 	SetApiRouter(engine)
 
@@ -130,6 +136,7 @@ func TestPublicEmailDeliveryRequiresEnabledFlowAndTurnstile(t *testing.T) {
 
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest(http.MethodGet, tc.path+"?email="+email+"&turnstile="+tc.token, nil)
+			req.AddCookie(&http.Cookie{Name: service.TransferConsentCookieName, Value: consentID})
 			engine.ServeHTTP(rec, req)
 			require.NoError(t, controller.WaitForAccountEmails(t.Context()))
 			require.Equal(t, http.StatusOK, rec.Code)

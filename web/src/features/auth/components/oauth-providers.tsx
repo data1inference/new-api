@@ -32,7 +32,10 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 import { useOAuthLogin } from '../hooks/use-oauth-login'
+import { useTransferConsent } from '../hooks/use-transfer-consent'
+import { requiresTransferConsent } from '../lib/transfer-consent'
 import type { SystemStatus } from '../types'
+import { TransferConsent } from './transfer-consent'
 
 type OAuthProvidersProps = {
   status: SystemStatus | null
@@ -41,6 +44,9 @@ type OAuthProvidersProps = {
   onWeChatLogin?: () => void
   isWeChatLoading?: boolean
   redirectTo?: string
+  risksShownAbove?: boolean
+  /** Square corners, as on the sign-in page. */
+  square?: boolean
 }
 
 type ProviderButton = {
@@ -72,6 +78,8 @@ export function OAuthProviders({
   onWeChatLogin,
   isWeChatLoading = false,
   redirectTo,
+  risksShownAbove,
+  square = false,
 }: OAuthProvidersProps) {
   const { t } = useTranslation()
   const {
@@ -85,6 +93,16 @@ export function OAuthProviders({
     handleTelegramLogin,
     handleCustomOAuthLogin,
   } = useOAuthLogin(status, redirectTo)
+  const needsTransferConsent = Boolean(
+    status?.github_oauth ||
+    status?.custom_oauth_providers?.some((provider) =>
+      requiresTransferConsent(provider.slug)
+    )
+  )
+  const transferConsent = useTransferConsent(
+    'google_github',
+    needsTransferConsent
+  )
 
   const providerButtons: ProviderButton[] = []
 
@@ -104,7 +122,7 @@ export function OAuthProviders({
       label: githubButtonText || t('Continue with GitHub'),
       onClick: handleGitHubLogin,
       icon: <IconGithub className='h-4 w-4' />,
-      disabled: githubButtonDisabled,
+      disabled: githubButtonDisabled || !transferConsent.granted,
     })
   }
 
@@ -156,6 +174,8 @@ export function OAuthProviders({
       label: t('Continue with {{name}}', { name: provider.name }),
       onClick: () => handleCustomOAuthLogin(provider),
       icon: CUSTOM_PROVIDER_ICONS[provider.slug],
+      disabled:
+        requiresTransferConsent(provider.slug) && !transferConsent.granted,
     })
   }
 
@@ -178,6 +198,15 @@ export function OAuthProviders({
         </div>
       </div>
 
+      {needsTransferConsent && (
+        <TransferConsent
+          purpose='google_github'
+          consent={transferConsent}
+          risksShownAbove={risksShownAbove}
+          className={square ? 'rounded-none' : undefined}
+        />
+      )}
+
       <div className='flex flex-col gap-2'>
         {orderedButtons.map(
           ({ key, label, onClick, icon, disabled: extraDisabled }) => (
@@ -187,7 +216,10 @@ export function OAuthProviders({
               type='button'
               disabled={disabled || isLoading || extraDisabled}
               onClick={onClick}
-              className='h-11 w-full justify-center gap-2 rounded-lg'
+              className={cn(
+                'h-11 w-full justify-center gap-2 rounded-lg',
+                square && 'rounded-none'
+              )}
             >
               {icon}
               {label}

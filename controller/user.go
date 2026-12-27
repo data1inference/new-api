@@ -221,6 +221,9 @@ func writeLoginResponse(c *gin.Context, user *model.User, bundle *service.AuthBu
 	c.Set("login_method", bundle.Session.LoginMethod)
 	model.UpdateUserLastLoginAt(user.Id)
 	service.WriteRefreshCookie(c, bundle.RefreshToken)
+	if err := model.LinkTransferConsents(service.GetTransferConsentID(c), user.Id); err != nil {
+		common.SysError(common.LogText("failed to link transfer consent to user %d: %s", user.Id, err.Error()))
+	}
 	setAuthNoStore(c)
 	recordLoginAudit(user, c)
 	c.JSON(http.StatusOK, gin.H{

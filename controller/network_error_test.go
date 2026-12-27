@@ -17,6 +17,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relay"
 	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/gin-gonic/gin"
 	"github.com/go-redis/redis/v8"
 	"github.com/stretchr/testify/assert"
@@ -95,6 +96,15 @@ func TestServiceOutagesHideConnectionDetails(t *testing.T) {
 			}
 			c.Request = httptest.NewRequest(method, tc.path, strings.NewReader(tc.body))
 			c.Request.Header.Set("Content-Type", "application/json")
+			if tc.name == "Turnstile" {
+				const consentID = "0b6f0c0e-5d0f-4c56-9d35-0d6b6a3f7a11"
+				require.NoError(t, db.AutoMigrate(&model.TransferConsent{}))
+				require.NoError(t, model.RecordTransferConsent(&model.TransferConsent{
+					ConsentId: consentID, Purpose: model.TransferConsentPurposeCloudflare, Granted: true,
+					TextVersion: model.TransferConsentTextVersion, CreatedAt: common.GetTimestamp(),
+				}))
+				c.Request.AddCookie(&http.Cookie{Name: service.TransferConsentCookieName, Value: consentID})
+			}
 			tc.handler(c)
 			if tc.name == "SMTP" {
 				require.NoError(t, WaitForAccountEmails(t.Context()))

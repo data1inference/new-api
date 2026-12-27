@@ -46,6 +46,7 @@ import { Label } from '@/components/ui/label'
 import { register, wechatLoginByCode } from '@/features/auth/api'
 import { LegalConsent } from '@/features/auth/components/legal-consent'
 import { OAuthProviders } from '@/features/auth/components/oauth-providers'
+import { TransferConsent } from '@/features/auth/components/transfer-consent'
 import { registerFormSchema } from '@/features/auth/constants'
 import { useAuthRedirect } from '@/features/auth/hooks/use-auth-redirect'
 import { useEmailVerification } from '@/features/auth/hooks/use-email-verification'
@@ -76,6 +77,8 @@ export function SignUpForm({
   const { status } = useStatus()
   const {
     isTurnstileEnabled,
+    showTurnstile,
+    transferConsent,
     turnstileReady,
     turnstileWidgetKey,
     turnstileProps,
@@ -386,8 +389,18 @@ export function SignUpForm({
           </>
         )}
 
-        {/* Turnstile */}
         {isTurnstileEnabled && (
+          <TransferConsent
+            purpose='cloudflare'
+            consent={transferConsent}
+            refusalNote={t(
+              'Without consent, registration with a password is unavailable. You can register through Yandex or write to sales@data1.by.'
+            )}
+          />
+        )}
+
+        {/* Turnstile */}
+        {showTurnstile && (
           <div className='mt-2'>
             <Turnstile key={turnstileWidgetKey} {...turnstileProps} />
           </div>
@@ -445,6 +458,7 @@ export function SignUpForm({
             onWeChatLogin={hasWeChatLogin ? handleOpenWeChatDialog : undefined}
             isWeChatLoading={isWeChatSubmitting}
             className='pt-2'
+            risksShownAbove={passwordRegisterEnabled && isTurnstileEnabled}
           />
         )}
       </form>

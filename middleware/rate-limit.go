@@ -220,6 +220,15 @@ func SessionRateLimit() func(c *gin.Context) {
 	return defNext
 }
 
+// TransferConsentRateLimit limits anonymous consent records per IP on its own
+// counter, so that ticking the boxes never uses up sign-in attempts.
+func TransferConsentRateLimit() func(c *gin.Context) {
+	if common.CriticalRateLimitEnable {
+		return rateLimitFactory(100, 20*60, "TC")
+	}
+	return defNext
+}
+
 func UserCriticalRateLimit(scope string) func(c *gin.Context) {
 	if !common.CriticalRateLimitEnable {
 		return defNext

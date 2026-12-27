@@ -21,6 +21,7 @@ import axios from 'axios'
 import { api, refreshAuthentication, type RefreshOutcome } from '@/lib/api'
 import { AuthOperationError } from '@/lib/secure-verification'
 import {
+  createServerError,
   getServerErrorMessageKey,
   getServerMessage,
 } from '@/lib/server-error-message'
@@ -32,6 +33,11 @@ import {
 } from './lib/password-encryption'
 import { getAffiliateCode } from './lib/storage'
 import type { TelegramAuthorization } from './lib/telegram-login'
+import {
+  TRANSFER_CONSENT_TEXT_VERSION,
+  type TransferConsentPurpose,
+  type TransferConsentState,
+} from './lib/transfer-consent'
 import type { VerificationOperation } from './secure-verification/types'
 import type {
   LoginPayload,
@@ -157,6 +163,42 @@ export async function sendPasswordResetEmail(
     params: { email, turnstile },
   })
   return res.data
+}
+
+// ----------------------------------------------------------------------------
+// Consent to data transfer to the USA
+// ----------------------------------------------------------------------------
+
+export async function getTransferConsent(): Promise<TransferConsentState> {
+  const res = await api.get('/api/transfer-consent', { skipErrorHandler: true })
+  return readTransferConsentState(res.data)
+}
+
+export async function updateTransferConsent(
+  purpose: TransferConsentPurpose,
+  granted: boolean,
+  language: string
+): Promise<TransferConsentState> {
+  const res = await api.post(
+    '/api/transfer-consent',
+    {
+      purpose,
+      granted,
+      text_version: TRANSFER_CONSENT_TEXT_VERSION,
+      language,
+    },
+    { skipBusinessError: true, skipErrorHandler: true }
+  )
+  return readTransferConsentState(res.data)
+}
+
+function readTransferConsentState(
+  body: ApiResponse<TransferConsentState>
+): TransferConsentState {
+  if (!body.success || !body.data) {
+    throw createServerError(body, 'Invalid parameters')
+  }
+  return body.data
 }
 
 // ----------------------------------------------------------------------------

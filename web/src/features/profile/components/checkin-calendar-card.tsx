@@ -41,6 +41,8 @@ import {
   TooltipTrigger,
   TooltipProvider,
 } from '@/components/ui/tooltip'
+import { TransferConsent } from '@/features/auth/components/transfer-consent'
+import { useTransferConsent } from '@/features/auth/hooks/use-transfer-consent'
 import { formatQuotaWithCurrency } from '@/lib/currency'
 import dayjs from '@/lib/dayjs'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -67,6 +69,7 @@ export function CheckinCalendarCard({
     return new Date(now.getFullYear(), now.getMonth(), 1)
   })
   const [checkinLoading, setCheckinLoading] = useState(false)
+  const transferConsent = useTransferConsent('cloudflare', turnstileEnabled)
   const [turnstileModalVisible, setTurnstileModalVisible] = useState(false)
   const [turnstileWidgetKey, setTurnstileWidgetKey] = useState(0)
   const [initialLoaded, setInitialLoaded] = useState(false)
@@ -269,18 +272,25 @@ export function CheckinCalendarCard({
         <div className='text-muted-foreground text-sm'>
           {t('Please complete the security check to continue.')}
         </div>
-        <div className='flex justify-center py-4'>
-          <Turnstile
-            key={turnstileWidgetKey}
-            siteKey={turnstileSiteKey}
-            onVerify={(token) => {
-              doCheckin(token)
-            }}
-            onExpire={() => {
-              setTurnstileWidgetKey((v) => v + 1)
-            }}
-          />
-        </div>
+        <TransferConsent
+          purpose='cloudflare'
+          consent={transferConsent}
+          refusalNote={t('Without consent, daily check-in is unavailable.')}
+        />
+        {transferConsent.granted && (
+          <div className='flex justify-center py-4'>
+            <Turnstile
+              key={turnstileWidgetKey}
+              siteKey={turnstileSiteKey}
+              onVerify={(token) => {
+                doCheckin(token)
+              }}
+              onExpire={() => {
+                setTurnstileWidgetKey((v) => v + 1)
+              }}
+            />
+          </div>
+        )}
       </Dialog>
 
       <Card data-card-hover='false' className='gap-0 overflow-hidden py-0'>

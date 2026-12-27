@@ -60,6 +60,11 @@ func GenerateOAuthCode(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
+	// Both services are in the USA: the browser may be sent there only with consent.
+	if (request.Provider == "github" || request.Provider == "google") &&
+		!service.RequireTransferConsent(c, model.TransferConsentPurposeSignIn) {
+		return
+	}
 	userID := 0
 	sessionID := ""
 	flowPayload := oauthFlowPayload{AffiliateCode: request.Aff}

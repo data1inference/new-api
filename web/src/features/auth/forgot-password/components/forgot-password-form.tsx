@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { sendPasswordResetEmail } from '@/features/auth/api'
+import { TransferConsent } from '@/features/auth/components/transfer-consent'
 import {
   forgotPasswordFormSchema,
   PASSWORD_RESET_COUNTDOWN,
@@ -56,6 +57,8 @@ export function ForgotPasswordForm({
 
   const {
     isTurnstileEnabled,
+    showTurnstile,
+    transferConsent,
     turnstileReady,
     turnstileWidgetKey,
     turnstileProps,
@@ -121,6 +124,17 @@ export function ForgotPasswordForm({
           )}
         />
 
+        {isTurnstileEnabled && (
+          <TransferConsent
+            purpose='cloudflare'
+            consent={transferConsent}
+            refusalNote={t(
+              'Without consent, password recovery is unavailable. You can write to sales@data1.by.'
+            )}
+            className='mt-2'
+          />
+        )}
+
         <Button
           type='submit'
           className='mt-2'
@@ -132,7 +146,7 @@ export function ForgotPasswordForm({
           {isLoading ? <Loader2 className='animate-spin' /> : <ArrowRight />}
         </Button>
 
-        {isTurnstileEnabled && (
+        {showTurnstile && (
           <div className='mt-2'>
             <Turnstile key={turnstileWidgetKey} {...turnstileProps} />
           </div>
