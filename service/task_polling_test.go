@@ -3,6 +3,7 @@ package service
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -1226,4 +1227,11 @@ func TestTaskReportsOnceAtTheFinalState(t *testing.T) {
 	sweepTimedOutTasks(context.Background())
 	sweepTimedOutTasks(context.Background())
 	assert.Equal(t, []string{"report_once:SUCCESS", "fails:FAILURE", "times_out:FAILURE"}, reported)
+}
+
+// Poll warnings describe an unrecognized reply without quoting the customer.
+func TestUnrecognizedPollDetailOmitsBodyContent(t *testing.T) {
+	body := `{"code":0,"data":{"prompt":"secret","url":"https://cdn.example/secret.png"}}`
+	assert.Equal(t, fmt.Sprintf(`odd status; body of %d bytes, members ["code" "data"]`, len(body)), unrecognizedPollDetail("odd status", []byte(body)))
+	assert.Equal(t, "body of 6 bytes", unrecognizedPollDetail("", []byte("secret")))
 }

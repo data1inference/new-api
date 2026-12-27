@@ -421,6 +421,9 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 			stopErr = socket.Stopped()
 		}
 		if stopErr == nil {
+			if incoming.kind == websocket.TextMessage {
+				incoming.body = []byte(helper.ClientStreamEvent(c, string(incoming.body)))
+			}
 			return &incoming
 		}
 		openAIErr := stopErr.ToOpenAIError(common.UpstreamAddresses(c)...)
@@ -528,7 +531,7 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 						// rejected request; keep the client-facing type stable.
 						rejection.Error = &types.OpenAIError{Type: "invalid_request_error", Message: event.Message, Code: event.Code}
 					}
-					rejected := types.WithOpenAIError(*rejection.Error, rejection.Status, types.ErrOptionWithSkipRetry())
+					rejected := types.WithOpenAIError(*rejection.Error, rejection.Status, types.ErrOptionWithSkipRetry(), types.ErrOptionFromUpstream())
 					if rejected.StatusCode < 400 || rejected.StatusCode > 599 {
 						rejected.StatusCode = http.StatusBadRequest
 					}
@@ -1046,6 +1049,7 @@ func buildResponsesWSErrorPayload(eventID, streamID string, apiErr *types.NewAPI
 	if apiErr == nil {
 		return nil, errors.New("api error is nil")
 	}
+	apiErr = apiErr.ForClient(upstreamURLs...)
 	status := apiErr.StatusCode
 	if status == 0 {
 		status = http.StatusInternalServerError

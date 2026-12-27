@@ -77,6 +77,13 @@ func cleanupAuthArtifacts() {
 	if usageErased > 0 || statisticsErased > 0 {
 		common.SysLog(common.LogText("erased %d usage records and %d statistics rows after the retention period", usageErased, statisticsErased))
 	}
+	tasksErased, err := model.EraseOldTaskContent(context.Background(), now.Add(-time.Duration(common.TaskContentRetentionHours)*time.Hour))
+	if err != nil {
+		common.SysError(common.LogText("failed to erase the content of finished tasks: %s", err.Error()))
+	}
+	if tasksErased > 0 {
+		common.SysLog(common.LogText("erased the content of %d finished tasks after the retention period", tasksErased))
+	}
 	accessTokenExpiredBefore := now.Unix() - int64(common.UserSessionRevokedRetentionDays)*24*60*60
 	if err := model.DeleteExpiredUserAccessTokens(accessTokenExpiredBefore); err != nil {
 		common.SysError(common.LogText("failed to delete expired access tokens: %s", err.Error()))

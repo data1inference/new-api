@@ -1668,7 +1668,7 @@ func imageProtocolTestOutcome(info *relaycommon.RelayInfo, status model.TaskStat
 
 // The OpenAI Images protocol answers synchronously: an immediate result is
 // rendered by the plugin, `created` is host-filled, and response_format
-// b64_json inlines each URL while keeping the URL.
+// b64_json replaces each URL with the image.
 func TestServeTaskPluginImageProtocolRendersImmediateResultAndInlinesBase64(t *testing.T) {
 	for _, tc := range []struct {
 		name, responseFormat string
@@ -1683,6 +1683,7 @@ func TestServeTaskPluginImageProtocolRendersImmediateResultAndInlinesBase64(t *t
 			pinned := imageProtocolTestEndpoint(t)
 			c, recorder := newImageProtocolTestContext(tc.responseFormat)
 			deps := pluginProtocolTestDeps()
+			deps.imagePollInterval = time.Millisecond
 			downloads := 0
 			deps.downloadImage = func(url string) (string, string, error) {
 				downloads++
@@ -1705,10 +1706,16 @@ func TestServeTaskPluginImageProtocolRendersImmediateResultAndInlinesBase64(t *t
 			require.Len(t, data, 2)
 			for index, entry := range data {
 				item := entry.(map[string]any)
-				assert.Equal(t, fmt.Sprintf("https://cdn.example/%d.png", index+1), item["url"])
+				if tc.wantB64[index] == nil {
+					assert.Equal(t, fmt.Sprintf("https://cdn.example/%d.png", index+1), item["url"])
+				} else {
+					assert.NotContains(t, item, "url", "an inlined image must not reveal the upstream address")
+				}
 				assert.Equal(t, tc.wantB64[index], item["b64_json"])
 			}
-			if tc.responseFormat == "b64_json" {
+			if tc.downloadErr != nil {
+				assert.Equal(t, 2*imageDownloadAttempts, downloads, "a failed download is retried")
+			} else if tc.responseFormat == "b64_json" {
 				assert.Equal(t, 2, downloads)
 			} else {
 				assert.Zero(t, downloads)
@@ -1979,7 +1986,7 @@ func TestServeTaskPluginImageProtocolAppliesChannelOverrides(t *testing.T) {
 			if tc.inlineImage != "" {
 				wantURL, wantB64 = "", tc.inlineImage
 			} else if tc.wantB64 {
-				wantB64, wantDownloads = "QUFB", 1
+				wantURL, wantB64, wantDownloads = "", "QUFB", 1
 			}
 			assert.Equal(t, wantDownloads, downloads)
 			assert.Equal(t, wantB64, response.Data[0].B64)
@@ -2100,6 +2107,24 @@ func TestServeTaskPluginImageProtocolSubmissionErrorUsesOpenAIEnvelope(t *testin
 	assert.Equal(t, "invalid_request_error", errorBody["type"])
 	assert.Contains(t, errorBody["message"], "n must be 1")
 	assert.NotContains(t, errorBody["message"], "request_id")
+}
+
+// Only a rejected request keeps the upstream's readable message. Account and
+// service failures must not name the upstream or its balance.
+func TestServeTaskPluginImageProtocolHidesUpstreamServiceErrors(t *testing.T) {
+	for _, tc := range []struct{ upstream, client int }{{400, 400}, {401, 502}, {402, 502}, {403, 502}, {404, 502}, {429, 429}, {500, 500}, {503, 503}} {
+		t.Run(fmt.Sprint(tc.upstream), func(t *testing.T) {
+			c, recorder := newImageProtocolTestContext("")
+			deps := pluginProtocolTestDeps()
+			deps.submit = func(*gin.Context, *relaycommon.RelayInfo) (*taskSubmissionOutcome, *dto.TaskError) {
+				return nil, service.TaskErrorWrapper(errors.New(`{"code":1,"msg":"VendorName insufficient balance"}`), "fail_to_fetch_task", tc.upstream)
+			}
+			serveTaskPluginImageProtocol(c, imageProtocolTestEndpoint(t), deps)
+			assert.Equal(t, tc.client, recorder.Code)
+			assert.Contains(t, recorder.Body.String(), "upstream_error")
+			assert.NotContains(t, recorder.Body.String(), "VendorName")
+		})
+	}
 }
 
 // A synchronous image submission is billable the moment DashScope accepts it.

@@ -663,7 +663,6 @@ func updateVideoSingleTask(ctx context.Context, adaptor TaskPollingAdaptor, ch *
 		}
 		shouldFinalizeBilling = true
 	case model.TaskStatusFailure:
-		logger.LogJson(ctx, common.LogText("Task %s failed", taskId), task)
 		task.Status = model.TaskStatusFailure
 		task.Progress = taskcommon.ProgressComplete
 		if task.FinishTime == 0 {
@@ -846,18 +845,23 @@ func isNonTerminalPollStatus(status model.TaskStatus) bool {
 	}
 }
 
-// unrecognizedPollDetail pairs the plugin's reason with a bounded copy of the
-// upstream body so the WARN line is enough to diagnose a parser gap.
+// unrecognizedPollDetail describes a reply the plugin could not interpret. The
+// body itself can hold the customer's prompt or result and is never logged;
+// its size and top-level members are enough to notice a changed format.
 func unrecognizedPollDetail(reason string, body []byte) string {
-	const maxBodyChars = 512
-	redacted := string(redactVideoResponseBody(body))
-	if len(redacted) > maxBodyChars {
-		redacted = redacted[:maxBodyChars] + "…"
+	detail := fmt.Sprintf("body of %d bytes", len(body))
+	if root := ojson.GetBytesNoCopy(body, "@this"); ojson.ValidBytes(body) && root.IsObject() {
+		var members []string
+		root.ForEach(func(key, _ ojson.Result) bool {
+			members = append(members, key.String())
+			return len(members) < 20
+		})
+		detail += fmt.Sprintf(", members %q", members)
 	}
 	if strings.TrimSpace(reason) == "" {
-		return "body=" + redacted
+		return detail
 	}
-	return reason + "; body=" + redacted
+	return reason + "; " + detail
 }
 
 func recordPollFailure(ctx context.Context, adaptor TaskPollingAdaptor, task *model.Task, fromStatus model.TaskStatus, class string, statusCode int, detail string) error {

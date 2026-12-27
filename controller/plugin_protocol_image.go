@@ -22,6 +22,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// imageDownloadAttempts is how often the host tries to fetch an image that it
+// returns as Base64.
+const imageDownloadAttempts = 3
+
 // serveTaskPluginImageProtocol answers an OpenAI Images API request that a
 // task plugin claimed. The API is synchronous: the durable submission runs
 // first on a context that survives a client disconnect, an asynchronous
@@ -171,11 +175,23 @@ func serveTaskPluginImageProtocol(c *gin.Context, pinned pluginruntime.PinnedEnd
 				continue
 			}
 			_, encoded, downloadErr := deps.downloadImage(url)
+			// The image is already paid for, so a brief outage is retried.
+			for attempt := 1; downloadErr != nil && attempt < imageDownloadAttempts; attempt++ {
+				select {
+				case <-c.Request.Context().Done():
+					return
+				case <-time.After(deps.imagePollInterval):
+				}
+				_, encoded, downloadErr = deps.downloadImage(url)
+			}
 			if downloadErr != nil {
 				logger.LogWarn(c, common.LogText("task protocol image download failed; returning the upstream URL instead of b64_json: %s", common.MaskSensitiveInfo(downloadErr.Error(), common.UpstreamAddresses(c)...)))
 				continue
 			}
 			item["b64_json"] = encoded
+			// As in the OpenAI API, an image is returned once. The URL would
+			// also reveal the upstream that made it.
+			delete(item, "url")
 		}
 	}
 	c.JSON(http.StatusOK, response)
@@ -243,6 +259,10 @@ func taskPluginImageResponseFormat(request pluginruntime.ProtocolRequestContext)
 // respondTaskPluginImageError writes an OpenAI error envelope for the Images
 // API. DashScope failure bodies arrive as JSON {code, message}; their message
 // is surfaced so a client sees the vendor reason instead of raw JSON.
+//
+// An upstream error keeps its message only when the upstream rejected the
+// request itself. Other failures concern the gateway's account or the upstream
+// service, and their text can name the upstream or its balance.
 func respondTaskPluginImageError(c *gin.Context, taskErr *dto.TaskError) {
 	service.RecordRequestPolicyTermination(c, taskSubmissionAPIError(taskErr))
 	status := http.StatusInternalServerError
@@ -255,11 +275,21 @@ func respondTaskPluginImageError(c *gin.Context, taskErr *dto.TaskError) {
 		Code    string `json:"code"`
 		Message string `json:"message"`
 	}
-	if common.UnmarshalJsonStr(message, &upstream) == nil && strings.TrimSpace(upstream.Message) != "" {
+	upstreamReply := taskErr.Code == "fail_to_fetch_task" && !taskErr.LocalError
+	rejected := status == http.StatusBadRequest || status == http.StatusUnprocessableEntity
+	if upstreamReply && !rejected {
+		code, message = "upstream_error", "The image service is temporarily unavailable, try again later"
+		if status < http.StatusInternalServerError && status != http.StatusTooManyRequests {
+			// The gateway's own credentials were refused, not the client's.
+			status = http.StatusBadGateway
+		}
+	} else if common.UnmarshalJsonStr(message, &upstream) == nil && strings.TrimSpace(upstream.Message) != "" {
 		message = upstream.Message
 		if strings.TrimSpace(upstream.Code) != "" {
 			code = upstream.Code
 		}
+	} else if upstreamReply {
+		code, message = "upstream_error", "The image service rejected the request"
 	}
 	errorType := "new_api_error"
 	if status < http.StatusInternalServerError {
