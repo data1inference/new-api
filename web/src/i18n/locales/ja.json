@@ -5630,7 +5630,6 @@
     "Resend request failed": "Resend へのリクエストに失敗しました",
     "Resend sender address is not configured or invalid": "Resend の送信元アドレスが未設定か無効です",
     "Reserve requested images; settle returned images.": "リクエストした枚数で仮課金し、返された枚数で精算します。",
-    "Reserve the estimated input cost multiplied by this value, without estimating output tokens. Defaults to 1; positive decimals such as 0.5 and 1.5 are supported. Final charges use actual usage. Per-request and task prices are unaffected.": "推定入力料金にこの倍率を掛けた額を確保し、出力トークンは推定しません。既定値は 1 で、0.5 や 1.5 などの正の小数を指定できます。最終料金は実際の使用量で精算します。リクエスト単位とタスクの料金には影響しません。",
     "Reserved for viewing complete channel keys after secure verification.": "安全な検証後に完全なチャンネルキーを表示するために予約されています。",
     "Reset": "リセット",
     "Reset {{count}} active subscriptions": "{{count}} 件の有効なサブスクリプションをリセットしました",
@@ -7944,6 +7943,14 @@
     "General limit": "共通の上限",
     "Per user, 0 = unlimited": "ユーザーごと、0 = 無制限",
     "Per user. 0 = the general limit applies.": "ユーザーごと。0 = 共通の上限を適用。",
-    "maxConcurrent is optional. 0 or missing = the general limit applies": "maxConcurrent は省略可能。0 または省略 = 共通の上限を適用"
+    "maxConcurrent is optional. 0 or missing = the general limit applies": "maxConcurrent は省略可能。0 または省略 = 共通の上限を適用",
+    "Reserve the estimated input cost multiplied by this value. Defaults to 1; positive decimals such as 0.5 and 1.5 are supported. Final charges use actual usage. Per-request and task prices are unaffected.": "推定入力料金にこの倍率を掛けた額を確保します。既定値は 1 で、0.5 や 1.5 などの正の小数を指定できます。最終料金は実際の使用量で精算します。リクエスト単位とタスクの料金には影響しません。",
+    "Reserve the cost of the answer": "回答の費用を確保する",
+    "Text requests also reserve the longest answer they can get, and the unused part is returned. A request the balance cannot cover is refused, so parallel requests cannot overspend. The bypass threshold does not apply to these requests.": "テキストリクエストでは最長の回答分の費用も確保し、未使用分は返却します。残高が足りないリクエストは拒否されるため、並列リクエストで残高を超えることはありません。事前消費を省略するしきい値は、これらのリクエストには適用されません。",
+    "Default answer length (tokens)": "既定の回答の長さ（トークン）",
+    "Reserved when a request sets no answer limit and the model has no entry of its own.": "リクエストに回答の上限がなく、モデル個別の値もない場合に確保します。",
+    "Answer length per model (JSON)": "モデルごとの回答の長さ（JSON）",
+    "The longest answer each model gives when a request sets no limit, in tokens.": "リクエストに上限がない場合の各モデルの最長の回答（トークン数）。",
+    "Enter a JSON object of model names and whole numbers above 0": "モデル名と 1 以上の整数からなる JSON オブジェクトを入力してください"
   }
 }

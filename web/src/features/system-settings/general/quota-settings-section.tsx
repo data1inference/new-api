@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
 import { formatQuota } from '@/lib/format'
 
 import { FormDirtyIndicator } from '../components/form-dirty-indicator'
@@ -50,6 +51,21 @@ import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useSettingsForm } from '../hooks/use-settings-form'
 import { useUpdateOption } from '../hooks/use-update-option'
+
+const MAX_OUTPUT_TOKENS = 1073741823
+
+const outputTokensSchema = z.record(
+  z.string(),
+  z.number().int().min(1).max(MAX_OUTPUT_TOKENS)
+)
+
+function isModelOutputTokens(value: string): boolean {
+  try {
+    return outputTokensSchema.safeParse(JSON.parse(value)).success
+  } catch {
+    return false
+  }
+}
 
 const quotaSchema = z.object({
   QuotaForNewUser: z.coerce.number().min(0),
@@ -69,6 +85,20 @@ const quotaSchema = z.object({
     pre_consume_multiplier: z.coerce
       .number({ error: () => i18next.t('Please enter a valid number') })
       .positive({ error: () => i18next.t('Must be greater than 0') }),
+    reserve_output_cost: z.boolean(),
+    default_output_tokens: z.coerce
+      .number({ error: () => i18next.t('Please enter a valid number') })
+      .int({ error: () => i18next.t('Please enter a valid number') })
+      .positive({ error: () => i18next.t('Must be greater than 0') })
+      .max(MAX_OUTPUT_TOKENS, {
+        error: () => i18next.t('Please enter a valid number'),
+      }),
+    model_output_tokens: z.string().refine(isModelOutputTokens, {
+      error: () =>
+        i18next.t(
+          'Enter a JSON object of model names and whole numbers above 0'
+        ),
+    }),
   }),
 })
 
@@ -216,7 +246,7 @@ export function QuotaSettingsSection({
                   </FormControl>
                   <FormDescription>
                     {t(
-                      'Reserve the estimated input cost multiplied by this value, without estimating output tokens. Defaults to 1; positive decimals such as 0.5 and 1.5 are supported. Final charges use actual usage. Per-request and task prices are unaffected.'
+                      'Reserve the estimated input cost multiplied by this value. Defaults to 1; positive decimals such as 0.5 and 1.5 are supported. Final charges use actual usage. Per-request and task prices are unaffected.'
                     )}
                   </FormDescription>
                   <FormMessage />
@@ -304,6 +334,82 @@ export function QuotaSettingsSection({
                 )}
               />
             </SettingsFormGridItem>
+
+            <SettingsFormGridItem span='full'>
+              <FormField
+                control={form.control}
+                name='quota_setting.reserve_output_cost'
+                render={({ field }) => (
+                  <SettingsSwitchItem>
+                    <SettingsSwitchContent>
+                      <FormLabel>
+                        {t('Reserve the cost of the answer')}
+                      </FormLabel>
+                      <FormDescription>
+                        {t(
+                          'Text requests also reserve the longest answer they can get, and the unused part is returned. A request the balance cannot cover is refused, so parallel requests cannot overspend. The bypass threshold does not apply to these requests.'
+                        )}
+                      </FormDescription>
+                    </SettingsSwitchContent>
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                        disabled={updateOption.isPending}
+                      />
+                    </FormControl>
+                  </SettingsSwitchItem>
+                )}
+              />
+            </SettingsFormGridItem>
+
+            <FormField
+              control={form.control}
+              name='quota_setting.default_output_tokens'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Default answer length (tokens)')}</FormLabel>
+                  <FormControl>
+                    <Input
+                      type='number'
+                      min={1}
+                      step={1}
+                      value={field.value ?? ''}
+                      onChange={field.onChange}
+                      name={field.name}
+                      onBlur={field.onBlur}
+                      ref={field.ref}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'Reserved when a request sets no answer limit and the model has no entry of its own.'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='quota_setting.model_output_tokens'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Answer length per model (JSON)')}</FormLabel>
+                  <FormControl>
+                    <Textarea rows={6} className='font-mono' {...field} />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'The longest answer each model gives when a request sets no limit, in tokens.'
+                    )}{' '}
+                    {`{"model-name": 64000}`}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <FormField
               control={form.control}

@@ -405,6 +405,8 @@ func PostAudioConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, u
 	relayInfo.PerformanceOutputTokens = int64(usage.CompletionTokens)
 }
 
+var errInsufficientTokenQuota = errors.New("token quota is not enough")
+
 func PreConsumeTokenQuota(relayInfo *relaycommon.RelayInfo, quota int) error {
 	if quota < 0 {
 		return errors.New("quota cannot be negative")
@@ -422,7 +424,7 @@ func PreConsumeTokenQuota(relayInfo *relaycommon.RelayInfo, quota int) error {
 		if token, tokenErr := model.GetTokenByKey(relayInfo.TokenKey, false); tokenErr == nil && token != nil {
 			remainQuota = token.RemainQuota
 		}
-		return fmt.Errorf("token quota is not enough, token remain quota: %s, need quota: %s", logger.FormatQuota(remainQuota), logger.FormatQuota(quota))
+		return fmt.Errorf("%w, token remain quota: %s, need quota: %s", errInsufficientTokenQuota, logger.FormatQuota(remainQuota), logger.FormatQuota(quota))
 	}
 	return nil
 }
@@ -551,6 +553,7 @@ func walletQuotaReminderDue(userId int, threshold float64) (int, bool) {
 		common.SysError(common.LogText("failed to read the balance for the quota reminder of user %d: %s", userId, err.Error()))
 		return 0, false
 	}
+	balance += walletHold(userId)
 	due, err := model.ClaimWalletQuotaReminder(userId, float64(balance) < threshold)
 	if err != nil {
 		common.SysError(common.LogText("failed to record the quota reminder of user %d: %s", userId, err.Error()))

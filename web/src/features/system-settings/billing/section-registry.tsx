@@ -69,6 +69,10 @@ const BILLING_SECTIONS = [
             trust_quota_usd: settings['quota_setting.trust_quota_usd'],
             pre_consume_multiplier:
               settings['quota_setting.pre_consume_multiplier'],
+            reserve_output_cost: settings['quota_setting.reserve_output_cost'],
+            default_output_tokens:
+              settings['quota_setting.default_output_tokens'],
+            model_output_tokens: settings['quota_setting.model_output_tokens'],
             enable_free_model_pre_consume:
               settings['quota_setting.enable_free_model_pre_consume'],
           },

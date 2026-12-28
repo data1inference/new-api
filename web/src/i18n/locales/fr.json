@@ -5630,7 +5630,6 @@
     "Resend request failed": "La requête vers Resend a échoué",
     "Resend sender address is not configured or invalid": "L’adresse d’expéditeur Resend est absente ou invalide",
     "Reserve requested images; settle returned images.": "Réserver le montant demandé, puis facturer les images reçues.",
-    "Reserve the estimated input cost multiplied by this value, without estimating output tokens. Defaults to 1; positive decimals such as 0.5 and 1.5 are supported. Final charges use actual usage. Per-request and task prices are unaffected.": "Réserve le coût estimé des entrées multiplié par cette valeur, sans estimer les tokens de sortie. Valeur par défaut : 1. Les décimales positives, comme 0,5 et 1,5, sont acceptées. La facturation finale utilise la consommation réelle. Les tarifs par requête et par tâche restent inchangés.",
     "Reserved for viewing complete channel keys after secure verification.": "Réservé à l'affichage des clés complètes des canaux après une vérification sécurisée.",
     "Reset": "Réinitialiser",
     "Reset {{count}} active subscriptions": "{{count}} abonnements actifs réinitialisés",
@@ -7944,6 +7943,14 @@
     "General limit": "Limite générale",
     "Per user, 0 = unlimited": "Par utilisateur, 0 = illimité",
     "Per user. 0 = the general limit applies.": "Par utilisateur. 0 = la limite générale s’applique.",
-    "maxConcurrent is optional. 0 or missing = the general limit applies": "maxConcurrent est facultatif. 0 ou absent = la limite générale s’applique"
+    "maxConcurrent is optional. 0 or missing = the general limit applies": "maxConcurrent est facultatif. 0 ou absent = la limite générale s’applique",
+    "Reserve the estimated input cost multiplied by this value. Defaults to 1; positive decimals such as 0.5 and 1.5 are supported. Final charges use actual usage. Per-request and task prices are unaffected.": "Réserve le coût estimé des entrées multiplié par cette valeur. Valeur par défaut : 1. Les décimales positives, comme 0,5 et 1,5, sont acceptées. La facturation finale utilise la consommation réelle. Les tarifs par requête et par tâche restent inchangés.",
+    "Reserve the cost of the answer": "Réserver le coût de la réponse",
+    "Text requests also reserve the longest answer they can get, and the unused part is returned. A request the balance cannot cover is refused, so parallel requests cannot overspend. The bypass threshold does not apply to these requests.": "Les requêtes de texte réservent aussi la réponse la plus longue possible, et la part inutilisée est rendue. Une requête que le solde ne couvre pas est refusée : des requêtes parallèles ne peuvent pas dépasser le solde. Le seuil de dispense ne s’applique pas à ces requêtes.",
+    "Default answer length (tokens)": "Longueur de réponse par défaut (tokens)",
+    "Reserved when a request sets no answer limit and the model has no entry of its own.": "Réservée quand la requête ne fixe aucune limite et que le modèle n’a pas sa propre valeur.",
+    "Answer length per model (JSON)": "Longueur de réponse par modèle (JSON)",
+    "The longest answer each model gives when a request sets no limit, in tokens.": "La réponse la plus longue de chaque modèle quand la requête ne fixe pas de limite, en tokens.",
+    "Enter a JSON object of model names and whole numbers above 0": "Saisissez un objet JSON de noms de modèles et de nombres entiers supérieurs à 0"
   }
 }

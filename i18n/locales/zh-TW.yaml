@@ -31,6 +31,8 @@ distributor.no_available_channel_task_plugin: "分組 {{.Group}} 下模型 {{.Mo
 distributor.invalid_request_parse_model: "無法解析模型"
 quota.user_insufficient: "使用者額度不足，剩餘額度：{{.Remaining}}"
 quota.pre_consume_insufficient: "預扣費額度失敗，使用者剩餘額度：{{.Remaining}}，需要預扣費額度：{{.Required}}"
+quota.output_reserve_insufficient: "此請求在回答最多 {{.Tokens}} 個 token 時可能花費 {{.Required}}，但可用額度僅為 {{.Remaining}}。請儲值、降低回答上限（max_tokens），或等待正在進行的請求完成"
+quota.token_output_reserve_insufficient: "此請求在回答最多 {{.Tokens}} 個 token 時可能花費 {{.Required}}，超過了該 API 金鑰的剩餘額度。請提高金鑰額度，或降低回答上限（max_tokens）"
 quota.subscription_insufficient: "訂閱額度不足或未設定訂閱：{{.Error}}"
 relay.model_price_not_configured: "模型 {{.Model}} 的價格尚未由管理員設定，暫時無法使用，請聯絡站點管理員開啟該模型"
 relay.model_price_not_configured_admin: "模型 {{.Model}} 的價格未設定。請前往「系統設定 → 營運設定」開啟自用模式，或在「系統設定 → 分組與模型定價設定」中為該模型設定價格"

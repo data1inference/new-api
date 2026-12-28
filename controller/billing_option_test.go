@@ -8,14 +8,17 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relay/helper"
+	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/config"
@@ -208,6 +211,9 @@ func TestPreConsumePolicyDatabaseMatrix(t *testing.T) {
 			for key, value := range map[string]string{
 				"quota_setting.trust_quota_usd":        "10.5",
 				"quota_setting.pre_consume_multiplier": "1.5",
+				"quota_setting.reserve_output_cost":    "false",
+				"quota_setting.default_output_tokens":  "4000",
+				"quota_setting.model_output_tokens":    `{"policy-model":1000}`,
 			} {
 				var response struct{ Success bool }
 				modelManagementRequest(t, UpdateOption, http.MethodPut, "/api/option/", OptionUpdateRequest{Key: key, Value: value}, &response)
@@ -234,6 +240,9 @@ func TestPreConsumePolicyDatabaseMatrix(t *testing.T) {
 				{"pre_consume_multiplier", "0"}, {"pre_consume_multiplier", "-0.5"},
 				{"pre_consume_multiplier", "NaN"}, {"pre_consume_multiplier", "Inf"},
 				{"pre_consume_multiplier", "1e309"}, {"pre_consume_multiplier", ""},
+				{"reserve_output_cost", "maybe"}, {"default_output_tokens", "0"},
+				{"default_output_tokens", "1.5"}, {"default_output_tokens", "1073741824"},
+				{"model_output_tokens", "[]"}, {"model_output_tokens", `{"policy-model":0}`},
 			} {
 				key := "quota_setting." + tc.key
 				var response struct{ Success bool }
@@ -301,6 +310,68 @@ func TestPreConsumePolicyDatabaseMatrix(t *testing.T) {
 					}
 				})
 			}
+
+			// Each request may cost 1500 for the input and 7500 for the answer
+			// and really costs 2250. The wallet covers three of them at once.
+			t.Run("parallel requests cannot overspend with output reserved", func(t *testing.T) {
+				require.NoError(t, i18n.Init())
+				require.NoError(t, model.UpdateOption("quota_setting.trust_quota_usd", "0.01"))
+				require.NoError(t, model.UpdateOption("quota_setting.pre_consume_multiplier", "1"))
+				require.NoError(t, model.UpdateOption("quota_setting.reserve_output_cost", "true"))
+				user := model.User{Username: "reserve-user", Quota: 30000, Group: "default", AffCode: "reserve-aff"}
+				require.NoError(t, db.Create(&user).Error)
+				token := model.Token{UserId: user.Id, Key: "reserve-token", UnlimitedQuota: true}
+				require.NoError(t, db.Create(&token).Error)
+				limited := model.Token{UserId: user.Id, Key: "reserve-limited", RemainQuota: 8000}
+				require.NoError(t, db.Create(&limited).Error)
+				reserve := func(token model.Token) (*relaycommon.RelayInfo, *types.NewAPIError) {
+					ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+					ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+					ctx.Set("token_quota", token.RemainQuota)
+					info := &relaycommon.RelayInfo{UserId: user.Id, TokenId: token.Id, TokenKey: token.Key, TokenUnlimited: token.UnlimitedQuota, OriginModelName: "policy-model", UserGroup: "default", UsingGroup: "default", Request: &dto.GeneralOpenAIRequest{}, BillingRequestInput: &billingexpr.RequestInput{}}
+					info.UserSetting.BillingPreference = "wallet_only"
+					price, err := helper.ModelPriceHelper(ctx, info, 1000, &types.TokenCountMeta{})
+					if err != nil {
+						return info, types.NewError(err, types.ErrorCodeModelPriceError)
+					}
+					return info, service.PreConsumeBilling(ctx, price.QuotaToPreConsume, info)
+				}
+
+				_, apiErr := reserve(limited)
+				require.NotNil(t, apiErr)
+				assert.Equal(t, types.ErrorCodePreConsumeTokenQuotaFailed, apiErr.GetErrorCode())
+				assert.Contains(t, apiErr.Error(), "max_tokens")
+
+				var admitted []*relaycommon.RelayInfo
+				var refused int
+				var mutex sync.Mutex
+				var group sync.WaitGroup
+				for range 10 {
+					group.Go(func() {
+						info, apiErr := reserve(token)
+						mutex.Lock()
+						defer mutex.Unlock()
+						if apiErr == nil {
+							admitted = append(admitted, info)
+							return
+						}
+						refused++
+						assert.Equal(t, types.ErrorCodeInsufficientUserQuota, apiErr.GetErrorCode())
+						assert.Contains(t, apiErr.Error(), "max_tokens")
+					})
+				}
+				group.Wait()
+				require.Len(t, admitted, 3)
+				assert.Equal(t, 7, refused)
+				require.NoError(t, db.First(&user, user.Id).Error)
+				assert.Equal(t, 3000, user.Quota)
+				for _, info := range admitted {
+					_, actual, _ := service.TryTieredSettle(info, billingexpr.TokenParams{P: 1000, C: 100, Len: 1000})
+					require.NoError(t, info.Billing.Settle(actual))
+				}
+				require.NoError(t, db.First(&user, user.Id).Error)
+				assert.Equal(t, 30000-3*2250, user.Quota)
+			})
 		})
 	}
 }

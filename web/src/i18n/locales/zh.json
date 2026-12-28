@@ -5630,7 +5630,6 @@
     "Resend request failed": "请求 Resend 失败",
     "Resend sender address is not configured or invalid": "Resend 发件邮箱未配置或无效",
     "Reserve requested images; settle returned images.": "按请求数量预扣，按实际返回数量结算。",
-    "Reserve the estimated input cost multiplied by this value, without estimating output tokens. Defaults to 1; positive decimals such as 0.5 and 1.5 are supported. Final charges use actual usage. Per-request and task prices are unaffected.": "按预计输入费用乘以此倍率预扣，不预估输出 token。默认为 1，支持 0.5、1.5 等正小数。最终按实际用量结算，按次和任务计费不受影响。",
     "Reserved for viewing complete channel keys after secure verification.": "预留用于在安全验证后查看完整渠道密钥。",
     "Reset": "重置",
     "Reset {{count}} active subscriptions": "已重置 {{count}} 个有效订阅",
@@ -7944,6 +7943,14 @@
     "General limit": "通用限制",
     "Per user, 0 = unlimited": "按用户计算，0 = 不限制",
     "Per user. 0 = the general limit applies.": "按用户计算。0 = 使用通用限制。",
-    "maxConcurrent is optional. 0 or missing = the general limit applies": "maxConcurrent 可选。0 或缺省 = 使用通用限制"
+    "maxConcurrent is optional. 0 or missing = the general limit applies": "maxConcurrent 可选。0 或缺省 = 使用通用限制",
+    "Reserve the estimated input cost multiplied by this value. Defaults to 1; positive decimals such as 0.5 and 1.5 are supported. Final charges use actual usage. Per-request and task prices are unaffected.": "按预计输入费用乘以此倍率预扣。默认为 1，支持 0.5、1.5 等正小数。最终按实际用量结算，按次和任务计费不受影响。",
+    "Reserve the cost of the answer": "预留回答费用",
+    "Text requests also reserve the longest answer they can get, and the unused part is returned. A request the balance cannot cover is refused, so parallel requests cannot overspend. The bypass threshold does not apply to these requests.": "文本请求还会按可能的最长回答预留费用，未使用的部分会退回。余额不足的请求会被拒绝，因此并发请求不会超支。免预扣门槛不适用于这些请求。",
+    "Default answer length (tokens)": "默认回答长度（token）",
+    "Reserved when a request sets no answer limit and the model has no entry of its own.": "当请求未设置回答上限且模型没有单独设置时预留。",
+    "Answer length per model (JSON)": "各模型的回答长度（JSON）",
+    "The longest answer each model gives when a request sets no limit, in tokens.": "请求未设置上限时各模型的最长回答，以 token 计。",
+    "Enter a JSON object of model names and whole numbers above 0": "请输入由模型名称和大于 0 的整数组成的 JSON 对象"
   }
 }

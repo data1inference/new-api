@@ -12,6 +12,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert/reasoning"
 	"github.com/QuantumNous/new-api/relaykit/types"
@@ -23,6 +24,7 @@ import (
 	hosttypes "github.com/QuantumNous/new-api/types"
 
 	"github.com/gin-gonic/gin"
+	"github.com/samber/lo"
 )
 
 func modelPriceNotConfiguredError(c *gin.Context, modelName string, userId int) error {
@@ -62,6 +64,40 @@ func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) hostty
 	return groupRatioInfo
 }
 
+// outputTokensToReserve returns how many answer tokens the reservation of a text
+// request must cover: the client's own limit, or the configured length for the
+// model, times the number of answers. It returns 0 for every other request.
+func outputTokensToReserve(info *relaycommon.RelayInfo, billingModelName string) float64 {
+	setting := operation_setting.GetQuotaSetting()
+	if !setting.ReserveOutputCost {
+		return 0
+	}
+	var limit uint
+	answers := 1
+	switch request := info.Request.(type) {
+	case *dto.GeneralOpenAIRequest:
+		if info.RelayMode == relayconstant.RelayModeEmbeddings || info.RelayMode == relayconstant.RelayModeModerations {
+			return 0
+		}
+		limit = max(lo.FromPtr(request.MaxTokens), lo.FromPtr(request.MaxCompletionTokens))
+		answers = lo.FromPtr(request.N)
+	case *dto.OpenAIResponsesRequest:
+		limit = lo.FromPtr(request.MaxOutputTokens)
+	case *dto.OpenAIResponsesCompactionRequest:
+	case *dto.ClaudeRequest:
+		limit = max(lo.FromPtr(request.MaxTokens), lo.FromPtr(request.MaxTokensToSample))
+	case *dto.GeminiChatRequest:
+		limit = lo.FromPtr(request.GenerationConfig.MaxOutputTokens)
+		answers = lo.FromPtr(request.GenerationConfig.CandidateCount)
+	default:
+		return 0
+	}
+	if limit == 0 {
+		limit = uint(max(setting.OutputTokensFor(billingModelName, info.OriginModelName), 0))
+	}
+	return float64(limit) * float64(max(answers, 1))
+}
+
 func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens int, meta *types.TokenCountMeta) (hosttypes.PriceData, error) {
 	if info != nil {
 		if matched := resolveBillingModelName(info.GetOriginModelName()); matched != "" && matched != info.OriginModelName {
@@ -69,13 +105,15 @@ func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens 
 		}
 	}
 	billingModelName := info.GetBillingModelName()
+	info.ReservedOutputTokens = 0
+	outputTokens := outputTokensToReserve(info, billingModelName)
 	modelPrice, usePrice := ratio_setting.GetModelPrice(billingModelName, false)
 
 	groupRatioInfo := HandleGroupRatio(c, info)
 
 	// Check if this model uses tiered_expr billing
 	if billing_setting.GetBillingMode(billingModelName) == billing_setting.BillingModeTieredExpr {
-		return modelPriceHelperTiered(c, info, billingModelName, promptTokens, groupRatioInfo)
+		return modelPriceHelperTiered(c, info, billingModelName, promptTokens, outputTokens, groupRatioInfo)
 	}
 
 	var preConsumedQuota int
@@ -119,11 +157,13 @@ func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens 
 		audioRatio = ratio_setting.GetAudioRatio(billingModelName)
 		audioCompletionRatio = ratio_setting.GetAudioCompletionRatio(billingModelName)
 		ratio := modelRatio * groupRatioInfo.GroupRatio
-		quota, err := common.QuotaFromFloatStrict(preConsumedTokens * ratio)
+		reservedTokens := preConsumedTokens + outputTokens*completionRatio
+		quota, err := common.QuotaFromFloatStrict(reservedTokens * ratio)
 		if err != nil {
 			return hosttypes.PriceData{}, err
 		}
 		preConsumedQuota = quota
+		info.ReservedOutputTokens = common.QuotaFromFloat(outputTokens)
 		if _, image := info.Request.(*dto.ImageRequest); image {
 			info.ImageQuotaBeforeGroup = preConsumedTokens * modelRatio
 		}
@@ -341,7 +381,7 @@ func resolveBillingModelName(origin string) string {
 	return matched
 }
 
-func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billingModelName string, promptTokens int, groupRatioInfo hosttypes.GroupRatioInfo) (hosttypes.PriceData, error) {
+func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billingModelName string, promptTokens int, outputTokens float64, groupRatioInfo hosttypes.GroupRatioInfo) (hosttypes.PriceData, error) {
 	exprStr, ok := billing_setting.GetBillingExpr(billingModelName)
 	if !ok {
 		return hosttypes.PriceData{}, fmt.Errorf("model %s is configured as tiered_expr but has no billing expression", billingModelName)
@@ -408,6 +448,20 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 	// and leaving actual settlement and fixed request prices unchanged.
 	if trace.BillingUnit != billingexpr.BillingUnitRequest {
 		quotaBeforeGroup *= preConsumeMultiplier
+		if outputTokens > 0 {
+			// The multiplier covers the input estimate only: the answer length
+			// is a limit, not an estimate.
+			withOutput, _, err := billingexpr.RunExprByHashWithRequest(exprStr, exprHash, billingexpr.TokenParams{
+				P:   float64(promptTokens),
+				C:   outputTokens,
+				Len: float64(promptTokens),
+			}, requestInput)
+			if err != nil {
+				return hosttypes.PriceData{}, fmt.Errorf("model %s tiered expr run failed: %w", billingModelName, err)
+			}
+			quotaBeforeGroup += max(withOutput-rawCost, 0) / 1_000_000 * common.QuotaPerUnit
+			info.ReservedOutputTokens = common.QuotaFromFloat(outputTokens)
+		}
 	}
 	preConsumedQuota, err := billingexpr.QuotaRoundStrict(quotaBeforeGroup * groupRatioInfo.GroupRatio)
 	if err != nil {
@@ -430,7 +484,7 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 		ExprHash:                  exprHash,
 		GroupRatio:                groupRatioInfo.GroupRatio,
 		EstimatedPromptTokens:     promptTokens,
-		EstimatedCompletionTokens: 0,
+		EstimatedCompletionTokens: info.ReservedOutputTokens,
 		PreConsumeMultiplier:      preConsumeMultiplier,
 		EstimatedQuotaBeforeGroup: quotaBeforeGroup,
 		EstimatedQuotaAfterGroup:  preConsumedQuota,

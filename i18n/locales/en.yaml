@@ -30,6 +30,8 @@ distributor.no_available_channel_task_plugin: "No available channel for model {{
 distributor.invalid_request_parse_model: "unable to parse model"
 quota.user_insufficient: "Insufficient user quota, remaining quota: {{.Remaining}}"
 quota.pre_consume_insufficient: "Not enough quota to pre-consume for this request: {{.Remaining}} remaining, {{.Required}} required"
+quota.output_reserve_insufficient: "This request can cost up to {{.Required}} with an answer of up to {{.Tokens}} tokens, but only {{.Remaining}} is available. Top up, set a lower answer limit (max_tokens), or wait for running requests to finish"
+quota.token_output_reserve_insufficient: "This request can cost up to {{.Required}} with an answer of up to {{.Tokens}} tokens, which is more than this API key may still spend. Raise the key's limit, or set a lower answer limit (max_tokens)"
 quota.subscription_insufficient: "Subscription quota is insufficient or no subscription is configured: {{.Error}}"
 relay.model_price_not_configured: "Model {{.Model}} has not been priced by the administrator yet. Please contact the site administrator to enable this model."
 relay.model_price_not_configured_admin: "Model {{.Model}} price not configured. Go to System Settings → Operation Settings to enable self-use mode, or configure the model price in System Settings → Group & Model Pricing."
