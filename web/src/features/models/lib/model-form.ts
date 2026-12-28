@@ -18,12 +18,37 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { z } from 'zod'
 
-import type { Model } from '../types'
+import type { Model, ModelFacts } from '../types'
 import { parseModelTags as parseTagsFromUtils } from './model-utils'
 
 // ============================================================================
 // Model Form Schema
 // ============================================================================
+
+const factCount = z
+  .string()
+  .regex(/^\d{0,15}$/, 'Enter a whole number')
+  .default('')
+const factDate = z
+  .string()
+  .regex(
+    /^(\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/,
+    'Enter a date like 2026-10 or 2026-10-26'
+  )
+  .default('')
+
+/** Facts for customers; counts stay text while they are edited. */
+const modelFactsSchema = z.object({
+  context_length: factCount,
+  max_output_tokens: factCount,
+  parameter_count: factCount,
+  knowledge_cutoff: factDate,
+  release_date: factDate,
+  input_modalities: z.array(z.string()).default([]),
+  output_modalities: z.array(z.string()).default([]),
+})
+
+type ModelFactsFormValues = z.infer<typeof modelFactsSchema>
 
 /**
  * Model form validation schema
@@ -39,11 +64,24 @@ export const modelFormSchema = z.object({
   name_rule: z.number().min(0).max(3).default(0),
   status: z.boolean().default(true),
   sync_official: z.boolean().default(true),
+  facts: modelFactsSchema,
   enable_groups: z.array(z.string()).default([]),
   quota_types: z.array(z.number()).default([]),
 })
 
 export type ModelFormValues = z.infer<typeof modelFormSchema>
+
+function factsToForm(facts?: ModelFacts): ModelFactsFormValues {
+  return {
+    context_length: String(facts?.context_length || ''),
+    max_output_tokens: String(facts?.max_output_tokens || ''),
+    parameter_count: String(facts?.parameter_count || ''),
+    knowledge_cutoff: facts?.knowledge_cutoff ?? '',
+    release_date: facts?.release_date ?? '',
+    input_modalities: facts?.input_modalities ?? [],
+    output_modalities: facts?.output_modalities ?? [],
+  }
+}
 
 export const MODEL_FORM_DEFAULT_VALUES: ModelFormValues = {
   model_name: '',
@@ -55,6 +93,7 @@ export const MODEL_FORM_DEFAULT_VALUES: ModelFormValues = {
   name_rule: 0,
   status: true,
   sync_official: true,
+  facts: factsToForm(),
   enable_groups: [],
   quota_types: [],
 }
@@ -95,6 +134,7 @@ export function transformModelToFormDefaults(model: Model): ModelFormValues {
     name_rule: model.name_rule || 0,
     status: model.status === 1,
     sync_official: model.sync_official === 1,
+    facts: factsToForm(model.facts),
     enable_groups: model.enable_groups || [],
     quota_types: model.quota_types || [],
   }
@@ -117,6 +157,12 @@ export function transformFormDataToModelPayload(
     name_rule: formData.name_rule,
     status: formData.status ? 1 : 0,
     sync_official: formData.sync_official ? 1 : 0,
+    facts: {
+      ...formData.facts,
+      context_length: Number(formData.facts.context_length),
+      max_output_tokens: Number(formData.facts.max_output_tokens),
+      parameter_count: Number(formData.facts.parameter_count),
+    },
     enable_groups: formData.enable_groups,
     quota_types: formData.quota_types,
   }

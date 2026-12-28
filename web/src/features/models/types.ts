@@ -35,6 +35,16 @@ export interface BoundChannel {
  */
 export type ModelSquareState = 'visible' | 'unavailable' | 'hidden' | 'partial'
 
+export interface ModelFacts {
+  context_length?: number
+  max_output_tokens?: number
+  parameter_count?: number
+  knowledge_cutoff?: string
+  release_date?: string
+  input_modalities?: string[]
+  output_modalities?: string[]
+}
+
 export interface Model {
   square_state?: ModelSquareState
   has_metadata?: boolean
@@ -46,6 +56,7 @@ export interface Model {
   tags?: string
   vendor_id?: number
   endpoints?: string
+  facts?: ModelFacts
   supported_endpoints?: string[]
   status: number
   sync_official: number
