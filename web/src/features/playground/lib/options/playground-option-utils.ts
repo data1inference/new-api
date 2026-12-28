@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { DEFAULT_CONFIG } from '../../constants'
 import type { GroupOption, ModelOption } from '../../types'
 
 export function getModelFallback(
@@ -28,7 +29,11 @@ export function getModelFallback(
     return null
   }
 
-  return models[0].value
+  // The list has no fixed order and can start with an image or video model.
+  return (
+    models.find((model) => model.value === DEFAULT_CONFIG.model)?.value ??
+    models[0].value
+  )
 }
 
 export function shouldClearModelForGroup(
