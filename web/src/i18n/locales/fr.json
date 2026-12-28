@@ -7938,6 +7938,12 @@
     "A check is already running": "A check is already running",
     "This price change can no longer be cancelled": "This price change can no longer be cancelled",
     "This price change can no longer be approved": "This price change can no longer be approved",
-    "This price change does not need approval": "This price change does not need approval"
+    "This price change does not need approval": "This price change does not need approval",
+    "Max simultaneous requests": "Nombre max de requêtes simultanées",
+    "Max Simultaneous": "Max simultanées",
+    "General limit": "Limite générale",
+    "Per user, 0 = unlimited": "Par utilisateur, 0 = illimité",
+    "Per user. 0 = the general limit applies.": "Par utilisateur. 0 = la limite générale s’applique.",
+    "maxConcurrent is optional. 0 or missing = the general limit applies": "maxConcurrent est facultatif. 0 ou absent = la limite générale s’applique"
   }
 }

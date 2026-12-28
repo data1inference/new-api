@@ -7938,6 +7938,12 @@
     "A check is already running": "A check is already running",
     "This price change can no longer be cancelled": "This price change can no longer be cancelled",
     "This price change can no longer be approved": "This price change can no longer be approved",
-    "This price change does not need approval": "This price change does not need approval"
+    "This price change does not need approval": "This price change does not need approval",
+    "Max simultaneous requests": "最大同時リクエスト数",
+    "Max Simultaneous": "最大同時数",
+    "General limit": "共通の上限",
+    "Per user, 0 = unlimited": "ユーザーごと、0 = 無制限",
+    "Per user. 0 = the general limit applies.": "ユーザーごと。0 = 共通の上限を適用。",
+    "maxConcurrent is optional. 0 or missing = the general limit applies": "maxConcurrent は省略可能。0 または省略 = 共通の上限を適用"
   }
 }

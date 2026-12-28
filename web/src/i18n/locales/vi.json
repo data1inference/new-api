@@ -7938,6 +7938,12 @@
     "A check is already running": "A check is already running",
     "This price change can no longer be cancelled": "This price change can no longer be cancelled",
     "This price change can no longer be approved": "This price change can no longer be approved",
-    "This price change does not need approval": "This price change does not need approval"
+    "This price change does not need approval": "This price change does not need approval",
+    "Max simultaneous requests": "Số yêu cầu đồng thời tối đa",
+    "Max Simultaneous": "Đồng thời tối đa",
+    "General limit": "Giới hạn chung",
+    "Per user, 0 = unlimited": "Mỗi người dùng, 0 = không giới hạn",
+    "Per user. 0 = the general limit applies.": "Mỗi người dùng. 0 = áp dụng giới hạn chung.",
+    "maxConcurrent is optional. 0 or missing = the general limit applies": "maxConcurrent là tùy chọn. 0 hoặc thiếu = áp dụng giới hạn chung"
   }
 }

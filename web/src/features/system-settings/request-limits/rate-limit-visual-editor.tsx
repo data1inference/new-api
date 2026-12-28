@@ -28,6 +28,7 @@ import { Input } from '@/components/ui/input'
 import { safeJsonParseWithValidation } from '../utils/json-parser'
 import { isObjectRecord } from '../utils/json-validators'
 import { RateLimitDialog, type RateLimitEntryData } from './rate-limit-dialog'
+import { isRateLimitTuple } from './rate-limit-tuple'
 
 type RateLimitVisualEditorProps = {
   value: string
@@ -57,16 +58,12 @@ export function RateLimitVisualEditor({
 
     return Object.entries(parsed)
       .map(([groupName, limits]) => {
-        if (
-          Array.isArray(limits) &&
-          limits.length === 2 &&
-          typeof limits[0] === 'number' &&
-          typeof limits[1] === 'number'
-        ) {
+        if (isRateLimitTuple(limits)) {
           return {
             groupName,
             maxRequests: limits[0],
             maxSuccess: limits[1],
+            maxConcurrent: limits[2] ?? 0,
           }
         }
         return null
@@ -93,7 +90,11 @@ export function RateLimitVisualEditor({
       delete parsed[editData.groupName]
     }
 
-    parsed[data.groupName] = [data.maxRequests, data.maxSuccess]
+    parsed[data.groupName] = [
+      data.maxRequests,
+      data.maxSuccess,
+      data.maxConcurrent,
+    ]
 
     onChange(JSON.stringify(parsed, null, 2))
   }
@@ -176,6 +177,19 @@ export function RateLimitVisualEditor({
             cell: (limit) => (
               <span className='font-mono'>
                 {limit.maxSuccess.toLocaleString()}
+              </span>
+            ),
+          },
+          {
+            id: 'max-concurrent',
+            header: t('Max Simultaneous'),
+            className: 'text-right',
+            cellClassName: 'text-right',
+            cell: (limit) => (
+              <span className='font-mono'>
+                {limit.maxConcurrent === 0
+                  ? t('General limit')
+                  : limit.maxConcurrent.toLocaleString()}
               </span>
             ),
           },
