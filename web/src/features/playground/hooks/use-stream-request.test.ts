@@ -196,4 +196,35 @@ describe('latest-wins stream request coordination', () => {
 
     expect(updates).toEqual(['current'])
   })
+
+  test.each([
+    ['length', true],
+    ['stop', false],
+  ])('reports finish reason %s on completion', async (reason, expected) => {
+    const source = new FakeStreamSource()
+    const completions: boolean[] = []
+    const controller = createStreamRequestController({
+      getHeaders: () => Promise.resolve({}),
+      createSource: () => source,
+      setStreaming: () => undefined,
+    })
+
+    await controller.send(payload, {
+      ...noopCallbacks,
+      onComplete: (isLengthLimited) => completions.push(isLengthLimited),
+    })
+    for (const finishReason of [null, reason]) {
+      source.emit(
+        'message',
+        JSON.stringify({
+          choices: [{ delta: { content: 'a' }, finish_reason: finishReason }],
+        })
+      )
+    }
+    // Some suppliers send a usage chunk without choices at the end.
+    source.emit('message', JSON.stringify({ choices: [] }))
+    source.emit('message', '[DONE]')
+
+    expect(completions).toEqual([expected])
+  })
 })

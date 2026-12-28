@@ -26,6 +26,7 @@ import {
   getStreamReadyStateError,
   isStreamClosedReadyState,
   isStreamDoneMessage,
+  isStreamLengthLimited,
   parseStreamErrorDetails,
   parseStreamMessageUpdates,
 } from '../lib'
@@ -43,7 +44,7 @@ interface StreamEventSource {
 
 interface StreamRequestCallbacks {
   onUpdate: (type: 'reasoning' | 'content', chunk: string) => void
-  onComplete: () => void
+  onComplete: (isLengthLimited: boolean) => void
   onError: (error: string, errorCode?: string) => void
 }
 
@@ -99,6 +100,7 @@ export function createStreamRequestController(
     source = nextSource
     runtime.setStreaming(true)
     let completed = false
+    let isLengthLimited = false
 
     const isCurrent = () =>
       generation === requestGeneration && source === nextSource
@@ -116,12 +118,13 @@ export function createStreamRequestController(
       if (isStreamDoneMessage(data)) {
         completed = true
         closeActiveSource(nextSource)
-        callbacks.onComplete()
+        callbacks.onComplete(isLengthLimited)
         return
       }
 
       try {
         const updates = parseStreamMessageUpdates(data)
+        isLengthLimited ||= isStreamLengthLimited(data)
 
         for (const update of updates) {
           callbacks.onUpdate(update.type, update.chunk)
@@ -205,7 +208,7 @@ export function useStreamRequest() {
     (
       payload: ChatCompletionRequest,
       onUpdate: (type: 'reasoning' | 'content', chunk: string) => void,
-      onComplete: () => void,
+      onComplete: (isLengthLimited: boolean) => void,
       onError: (error: string, errorCode?: string) => void
     ) =>
       controllerRef.current?.send(payload, {

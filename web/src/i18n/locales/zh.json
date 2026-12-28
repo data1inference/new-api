@@ -7951,6 +7951,7 @@
     "Reserved when a request sets no answer limit and the model has no entry of its own.": "当请求未设置回答上限且模型没有单独设置时预留。",
     "Answer length per model (JSON)": "各模型的回答长度（JSON）",
     "The longest answer each model gives when a request sets no limit, in tokens.": "请求未设置上限时各模型的最长回答，以 token 计。",
-    "Enter a JSON object of model names and whole numbers above 0": "请输入由模型名称和大于 0 的整数组成的 JSON 对象"
+    "Enter a JSON object of model names and whole numbers above 0": "请输入由模型名称和大于 0 的整数组成的 JSON 对象",
+    "The answer was cut off at the length limit. For longer answers, raise or turn off Max Tokens in Parameters.": "回答因达到长度上限而被截断。如需更长的回答，请在参数中提高或关闭最大 Token 数。"
   }
 }

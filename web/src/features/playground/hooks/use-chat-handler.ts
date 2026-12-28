@@ -203,7 +203,7 @@ export function useChatHandler({
 
   // Handle stream complete
   const handleStreamComplete = useCallback(
-    (generation: number) => {
+    (generation: number, isLengthLimited: boolean) => {
       if (generation !== requestGenerationRef.current) return
       flushStreamUpdates(generation)
       setIsRequesting(false)
@@ -212,7 +212,7 @@ export function useChatHandler({
         return updateLastAssistantMessage(prev, (message) =>
           isAssistantMessageFinal(message)
             ? message
-            : completeAssistantMessage(message)
+            : completeAssistantMessage(message, isLengthLimited)
         )
       })
     },
@@ -258,7 +258,7 @@ export function useChatHandler({
       void sendStreamRequest(
         payload,
         (type, chunk) => handleStreamUpdate(generation, type, chunk),
-        () => handleStreamComplete(generation),
+        (isLengthLimited) => handleStreamComplete(generation, isLengthLimited),
         (error, errorCode) => handleStreamError(generation, error, errorCode)
       )
     },

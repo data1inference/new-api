@@ -7951,6 +7951,7 @@
     "Reserved when a request sets no answer limit and the model has no entry of its own.": "リクエストに回答の上限がなく、モデル個別の値もない場合に確保します。",
     "Answer length per model (JSON)": "モデルごとの回答の長さ（JSON）",
     "The longest answer each model gives when a request sets no limit, in tokens.": "リクエストに上限がない場合の各モデルの最長の回答（トークン数）。",
-    "Enter a JSON object of model names and whole numbers above 0": "モデル名と 1 以上の整数からなる JSON オブジェクトを入力してください"
+    "Enter a JSON object of model names and whole numbers above 0": "モデル名と 1 以上の整数からなる JSON オブジェクトを入力してください",
+    "The answer was cut off at the length limit. For longer answers, raise or turn off Max Tokens in Parameters.": "回答は長さの上限に達したため途中で切れています。長い回答が必要な場合は、パラメータで最大トークン数を増やすかオフにしてください。"
   }
 }

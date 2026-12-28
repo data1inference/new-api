@@ -84,6 +84,7 @@ const messageSchema = z.object({
   isReasoningStreaming: z.boolean().optional(),
   isReasoningComplete: z.boolean().optional(),
   isContentComplete: z.boolean().optional(),
+  isLengthLimited: z.boolean().optional(),
   status: messageStatusSchema.optional(),
   errorCode: z.string().nullable().optional(),
 })

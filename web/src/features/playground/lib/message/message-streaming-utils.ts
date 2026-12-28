@@ -148,9 +148,13 @@ export function finalizeMessage(
   return completeReasoningTiming(finalized)
 }
 
-export function completeAssistantMessage(message: Message): Message {
+export function completeAssistantMessage(
+  message: Message,
+  isLengthLimited = false
+): Message {
   return completeAssistantTiming({
     ...finalizeMessage(message),
+    isLengthLimited,
     status: MESSAGE_STATUS.COMPLETE,
   })
 }
@@ -193,6 +197,7 @@ export function applyChatCompletionChoice(
       updateCurrentVersionContent(message, choice.message?.content || ''),
       choice.message?.reasoning_content ?? choice.message?.reasoning
     ),
+    isLengthLimited: choice.finish_reason === 'length',
     status: MESSAGE_STATUS.COMPLETE,
   })
 }
