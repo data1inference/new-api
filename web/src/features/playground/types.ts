@@ -47,6 +47,8 @@ export interface Message {
   isReasoningStreaming?: boolean
   isReasoningComplete?: boolean
   isContentComplete?: boolean
+  /** The model stopped because the answer reached its length limit. */
+  isLengthLimited?: boolean
   status?: MessageStatus
   errorCode?: string | null
 }

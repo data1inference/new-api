@@ -86,6 +86,13 @@ export function parseStreamMessageUpdates(data: string): StreamMessageUpdate[] {
   return updates
 }
 
+export function isStreamLengthLimited(data: string): boolean {
+  // Most chunks are not the last one, so skip parsing them a second time.
+  if (!data.includes('"length"')) return false
+  const chunk = JSON.parse(data) as ChatCompletionChunk
+  return chunk.choices?.[0]?.finish_reason === 'length'
+}
+
 export function isStreamDoneMessage(data: string): boolean {
   return data === STREAM_DONE_MESSAGE
 }

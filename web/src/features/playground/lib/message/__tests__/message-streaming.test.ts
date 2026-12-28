@@ -18,7 +18,10 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { describe, expect, test } from 'vitest'
 
-import { parseStreamMessageUpdates } from '../../streaming/stream-utils'
+import {
+  isStreamLengthLimited,
+  parseStreamMessageUpdates,
+} from '../../streaming/stream-utils'
 import {
   applyChatCompletionResponse,
   applyStreamingChunk,
@@ -125,5 +128,36 @@ describe('chat completion reasoning', () => {
       { type: 'reasoning', chunk: 'Thought' },
       { type: 'content', chunk: 'Answer' },
     ])
+  })
+})
+
+describe('answers cut off at the length limit', () => {
+  test.each([
+    ['length', true],
+    ['stop', false],
+    [null, false],
+  ])('finish reason %s marks the message: %s', (reason, expected) => {
+    const data = JSON.stringify({
+      choices: [{ delta: { content: 'a "length"' }, finish_reason: reason }],
+    })
+    expect(isStreamLengthLimited(data)).toBe(expected)
+
+    const completed = applyChatCompletionResponse(
+      createLoadingAssistantMessage(0),
+      {
+        id: 'chatcmpl-test',
+        object: 'chat.completion',
+        created: 0,
+        model: 'test-model',
+        choices: [
+          {
+            index: 0,
+            message: { role: 'assistant', content: 'Answer' },
+            finish_reason: reason ?? '',
+          },
+        ],
+      }
+    )
+    expect(completed?.isLengthLimited).toBe(expected)
   })
 })

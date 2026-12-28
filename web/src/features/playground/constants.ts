@@ -59,7 +59,8 @@ export const DEFAULT_CONFIG: PlaygroundConfig = {
 export const DEFAULT_PARAMETER_ENABLED: ParameterEnabled = {
   temperature: true,
   top_p: true,
-  max_tokens: false,
+  // Keeps the amount reserved for one answer low; users can raise it.
+  max_tokens: true,
   frequency_penalty: true,
   presence_penalty: true,
   seed: false,

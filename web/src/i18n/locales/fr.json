@@ -7951,6 +7951,7 @@
     "Reserved when a request sets no answer limit and the model has no entry of its own.": "Réservée quand la requête ne fixe aucune limite et que le modèle n’a pas sa propre valeur.",
     "Answer length per model (JSON)": "Longueur de réponse par modèle (JSON)",
     "The longest answer each model gives when a request sets no limit, in tokens.": "La réponse la plus longue de chaque modèle quand la requête ne fixe pas de limite, en tokens.",
-    "Enter a JSON object of model names and whole numbers above 0": "Saisissez un objet JSON de noms de modèles et de nombres entiers supérieurs à 0"
+    "Enter a JSON object of model names and whole numbers above 0": "Saisissez un objet JSON de noms de modèles et de nombres entiers supérieurs à 0",
+    "The answer was cut off at the length limit. For longer answers, raise or turn off Max Tokens in Parameters.": "La réponse a été coupée à la limite de longueur. Pour des réponses plus longues, augmentez ou désactivez le nombre maximal de tokens dans les paramètres."
   }
 }

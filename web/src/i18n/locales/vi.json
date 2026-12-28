@@ -7951,6 +7951,7 @@
     "Reserved when a request sets no answer limit and the model has no entry of its own.": "Được giữ trước khi yêu cầu không đặt giới hạn và mô hình không có giá trị riêng.",
     "Answer length per model (JSON)": "Độ dài câu trả lời theo mô hình (JSON)",
     "The longest answer each model gives when a request sets no limit, in tokens.": "Câu trả lời dài nhất của mỗi mô hình khi yêu cầu không đặt giới hạn, tính bằng token.",
-    "Enter a JSON object of model names and whole numbers above 0": "Nhập đối tượng JSON gồm tên mô hình và số nguyên lớn hơn 0"
+    "Enter a JSON object of model names and whole numbers above 0": "Nhập đối tượng JSON gồm tên mô hình và số nguyên lớn hơn 0",
+    "The answer was cut off at the length limit. For longer answers, raise or turn off Max Tokens in Parameters.": "Câu trả lời bị cắt vì đạt giới hạn độ dài. Để có câu trả lời dài hơn, hãy tăng hoặc tắt số token tối đa trong phần tham số."
   }
 }

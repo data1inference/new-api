@@ -162,6 +162,14 @@ export function PlaygroundMessageContent({
           {actions}
         </>
       )}
+
+      {!isError && message.isLengthLimited && (
+        <p role='note' className='text-warning mt-2 text-sm'>
+          {t(
+            'The answer was cut off at the length limit. For longer answers, raise or turn off Max Tokens in Parameters.'
+          )}
+        </p>
+      )}
     </div>
   )
 }
