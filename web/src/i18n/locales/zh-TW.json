@@ -5630,7 +5630,6 @@
     "Resend request failed": "請求 Resend 失敗",
     "Resend sender address is not configured or invalid": "Resend 寄件信箱未設定或無效",
     "Reserve requested images; settle returned images.": "按請求數量預扣，按實際傳回數量結算。",
-    "Reserve the estimated input cost multiplied by this value, without estimating output tokens. Defaults to 1; positive decimals such as 0.5 and 1.5 are supported. Final charges use actual usage. Per-request and task prices are unaffected.": "按預估輸入費用乘以此倍率預扣，不預估輸出 token。預設為 1，支援 0.5、1.5 等正小數。最終按實際用量結算，按次和任務計費不受影響。",
     "Reserved for viewing complete channel keys after secure verification.": "預留用於在安全驗證後查看完整渠道金鑰。",
     "Reset": "重置",
     "Reset {{count}} active subscriptions": "已重置 {{count}} 個有效訂閱",
@@ -7944,6 +7943,14 @@
     "General limit": "通用限制",
     "Per user, 0 = unlimited": "按使用者計算，0 = 不限制",
     "Per user. 0 = the general limit applies.": "按使用者計算。0 = 使用通用限制。",
-    "maxConcurrent is optional. 0 or missing = the general limit applies": "maxConcurrent 可選。0 或缺省 = 使用通用限制"
+    "maxConcurrent is optional. 0 or missing = the general limit applies": "maxConcurrent 可選。0 或缺省 = 使用通用限制",
+    "Reserve the estimated input cost multiplied by this value. Defaults to 1; positive decimals such as 0.5 and 1.5 are supported. Final charges use actual usage. Per-request and task prices are unaffected.": "按預估輸入費用乘以此倍率預扣。預設為 1，支援 0.5、1.5 等正小數。最終按實際用量結算，按次和任務計費不受影響。",
+    "Reserve the cost of the answer": "預留回答費用",
+    "Text requests also reserve the longest answer they can get, and the unused part is returned. A request the balance cannot cover is refused, so parallel requests cannot overspend. The bypass threshold does not apply to these requests.": "文字請求還會按可能的最長回答預留費用，未使用的部分會退回。餘額不足的請求會被拒絕，因此並發請求不會超支。免預扣門檻不適用於這些請求。",
+    "Default answer length (tokens)": "預設回答長度（token）",
+    "Reserved when a request sets no answer limit and the model has no entry of its own.": "當請求未設定回答上限且模型沒有單獨設定時預留。",
+    "Answer length per model (JSON)": "各模型的回答長度（JSON）",
+    "The longest answer each model gives when a request sets no limit, in tokens.": "請求未設定上限時各模型的最長回答，以 token 計。",
+    "Enter a JSON object of model names and whole numbers above 0": "請輸入由模型名稱和大於 0 的整數組成的 JSON 物件"
   }
 }

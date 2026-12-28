@@ -49,6 +49,9 @@ function Fixture() {
               enable_free_model_pre_consume: true,
               trust_quota_usd: 10,
               pre_consume_multiplier: 1,
+              reserve_output_cost: false,
+              default_output_tokens: 128000,
+              model_output_tokens: '{}',
             },
           }}
         />
@@ -140,6 +143,41 @@ test.each(['', '-1'])(
       name: 'Wallet pre-consume bypass threshold (USD)',
     })
     fireEvent.change(input, { target: { value } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'))
+    expect(api.put).not.toHaveBeenCalled()
+  }
+)
+
+test('the output reservation saves the switch and the model lengths', async () => {
+  await renderSettings()
+  fireEvent.click(
+    screen.getByRole('switch', { name: 'Reserve the cost of the answer' })
+  )
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Answer length per model (JSON)' }),
+    { target: { value: '{"model-a": 64000}' } }
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2))
+  expect(api.put).toHaveBeenCalledWith('/api/option/', {
+    key: 'quota_setting.reserve_output_cost',
+    value: true,
+  })
+  expect(api.put).toHaveBeenCalledWith('/api/option/', {
+    key: 'quota_setting.model_output_tokens',
+    value: '{"model-a": 64000}',
+  })
+})
+
+test.each(['', '[]', '{"model-a": 0}', '{"model-a": "64000"}'])(
+  'invalid model lengths %s prevent saving',
+  async (value) => {
+    await renderSettings()
+    const input = screen.getByRole('textbox', {
+      name: 'Answer length per model (JSON)',
+    })
+    fireEvent.change(input, { target: { value: value || ' ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
     await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'))
     expect(api.put).not.toHaveBeenCalled()

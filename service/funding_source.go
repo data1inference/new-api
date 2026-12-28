@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/QuantumNous/new-api/model"
@@ -35,6 +36,33 @@ var ErrInsufficientWalletQuota = errors.New("wallet quota insufficient")
 type WalletFunding struct {
 	userId   int
 	consumed int // 实际预扣的用户额度
+	held     int // part of consumed that counts in walletHolds
+}
+
+// walletHolds is what running requests of this process have reserved per user.
+// The low-balance reminder adds it back, because most of it is returned when
+// the requests settle.
+var walletHolds = struct {
+	sync.Mutex
+	quota map[int]int
+}{quota: make(map[int]int)}
+
+func addWalletHold(userId, delta int) {
+	if delta == 0 {
+		return
+	}
+	walletHolds.Lock()
+	defer walletHolds.Unlock()
+	walletHolds.quota[userId] += delta
+	if walletHolds.quota[userId] <= 0 {
+		delete(walletHolds.quota, userId)
+	}
+}
+
+func walletHold(userId int) int {
+	walletHolds.Lock()
+	defer walletHolds.Unlock()
+	return walletHolds.quota[userId]
 }
 
 func (w *WalletFunding) Source() string { return BillingSourceWallet }
@@ -52,6 +80,8 @@ func (w *WalletFunding) PreConsume(amount int) error {
 	}
 	// 发送前补扣会再次预扣，累加后退款才能退回全部预扣。
 	w.consumed += amount
+	w.held += amount
+	addWalletHold(w.userId, amount)
 	return nil
 }
 

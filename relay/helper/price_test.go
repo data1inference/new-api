@@ -802,3 +802,76 @@ func (s *priceTestReservation) GetPreConsumedQuota() int { return s.held }
 func (s *priceTestReservation) Reserve(quota int) error  { s.held = max(s.held, quota); return nil }
 
 func (s *priceTestReservation) ReserveBeforeSubmit(quota int) error { return s.Reserve(quota) }
+
+// With the output reservation on, a text request reserves the longest answer it
+// can get. The input multiplier does not apply to that part, and other request
+// types keep their reservation.
+func TestModelPriceHelperReservesOutputCost(t *testing.T) {
+	previous := config.GlobalConfig.ExportAllConfigs()
+	t.Cleanup(func() { require.NoError(t, config.GlobalConfig.LoadFromDB(previous)) })
+	savedRatios, savedCompletion := ratio_setting.ModelRatio2JSONString(), ratio_setting.CompletionRatio2JSONString()
+	t.Cleanup(func() {
+		require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(savedRatios))
+		require.NoError(t, ratio_setting.UpdateCompletionRatioByJSONString(savedCompletion))
+	})
+	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{"reserve-ratio":1.5}`))
+	require.NoError(t, ratio_setting.UpdateCompletionRatioByJSONString(`{"reserve-ratio":5}`))
+	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{
+		"billing_setting.billing_mode":         `{"reserve-tiered":"tiered_expr","reserve-listed":"tiered_expr","reserve-fixed":"tiered_expr"}`,
+		"billing_setting.billing_expr":         `{"reserve-tiered":"len <= 1200 ? tier(\"base\", p * 3 + c * 15) : tier(\"long\", p * 30 + c * 150)","reserve-listed":"tier(\"base\", p * 3 + c * 15)","reserve-fixed":"tier(\"base\", fixed(0.01))"}`,
+		"group_ratio_setting.group_ratio":      `{"default":1,"free":0}`,
+		"quota_setting.pre_consume_multiplier": "2",
+		"quota_setting.default_output_tokens":  "2000",
+		"quota_setting.model_output_tokens":    `{"reserve-listed":500}`,
+	}))
+	tokens := func(n uint) *uint { return &n }
+	answers := func(n int) *int { return &n }
+
+	// 1000 input tokens cost 1500, doubled to 3000; 1000 output tokens cost 7500.
+	for _, tc := range []struct {
+		name, model, group string
+		off                bool
+		request            dto.Request
+		want, wantTokens   int
+	}{
+		{name: "switched off", model: "reserve-tiered", off: true, request: &dto.GeneralOpenAIRequest{MaxTokens: tokens(1000)}, want: 3000},
+		{name: "chat max_tokens", model: "reserve-tiered", request: &dto.GeneralOpenAIRequest{MaxTokens: tokens(1000)}, want: 10500, wantTokens: 1000},
+		{name: "larger chat limit counts", model: "reserve-tiered", request: &dto.GeneralOpenAIRequest{MaxTokens: tokens(10), MaxCompletionTokens: tokens(1000)}, want: 10500, wantTokens: 1000},
+		{name: "several answers", model: "reserve-tiered", request: &dto.GeneralOpenAIRequest{MaxTokens: tokens(1000), N: answers(3)}, want: 25500, wantTokens: 3000},
+		{name: "no limit uses the default", model: "reserve-tiered", request: &dto.GeneralOpenAIRequest{}, want: 18000, wantTokens: 2000},
+		{name: "zero limit uses the default", model: "reserve-tiered", request: &dto.GeneralOpenAIRequest{MaxTokens: tokens(0)}, want: 18000, wantTokens: 2000},
+		{name: "no limit uses the model entry", model: "reserve-listed", request: &dto.ClaudeRequest{}, want: 6750, wantTokens: 500},
+		{name: "claude", model: "reserve-listed", request: &dto.ClaudeRequest{MaxTokens: tokens(1000)}, want: 10500, wantTokens: 1000},
+		{name: "responses", model: "reserve-tiered", request: &dto.OpenAIResponsesRequest{MaxOutputTokens: tokens(1000)}, want: 10500, wantTokens: 1000},
+		{name: "responses compaction", model: "reserve-tiered", request: &dto.OpenAIResponsesCompactionRequest{}, want: 18000, wantTokens: 2000},
+		{name: "gemini candidates", model: "reserve-tiered", request: &dto.GeminiChatRequest{GenerationConfig: dto.GeminiChatGenerationConfig{MaxOutputTokens: tokens(1000), CandidateCount: answers(2)}}, want: 18000, wantTokens: 2000},
+		{name: "ratio price", model: "reserve-ratio", request: &dto.GeneralOpenAIRequest{MaxTokens: tokens(1000)}, want: 10500, wantTokens: 1000},
+		{name: "price per request", model: "reserve-fixed", request: &dto.GeneralOpenAIRequest{MaxTokens: tokens(1000)}, want: 5000},
+		{name: "embedding", model: "reserve-tiered", request: &dto.EmbeddingRequest{}, want: 3000},
+		{name: "free group", model: "reserve-tiered", group: "free", request: &dto.GeneralOpenAIRequest{MaxTokens: tokens(1000)}, want: 0, wantTokens: 1000},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			operation_setting.GetQuotaSetting().ReserveOutputCost = !tc.off
+			if tc.group == "" {
+				tc.group = "default"
+			}
+			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+			ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+			info := &relaycommon.RelayInfo{OriginModelName: tc.model, UserGroup: tc.group, UsingGroup: tc.group, Request: tc.request, BillingRequestInput: &billingexpr.RequestInput{Body: []byte(`{}`)}}
+			price, err := ModelPriceHelper(ctx, info, 1000, &types.TokenCountMeta{})
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, price.QuotaToPreConsume)
+			assert.Equal(t, tc.wantTokens, info.ReservedOutputTokens)
+		})
+	}
+
+	t.Run("an absurd limit is refused", func(t *testing.T) {
+		operation_setting.GetQuotaSetting().ReserveOutputCost = true
+		ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+		ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+		info := &relaycommon.RelayInfo{OriginModelName: "reserve-tiered", UserGroup: "default", UsingGroup: "default", Request: &dto.GeneralOpenAIRequest{MaxTokens: tokens(maxTokensLimit)}, BillingRequestInput: &billingexpr.RequestInput{Body: []byte(`{}`)}}
+		_, err := ModelPriceHelper(ctx, info, 1000, &types.TokenCountMeta{})
+		var clamp *common.QuotaClamp
+		require.ErrorAs(t, err, &clamp)
+	})
+}

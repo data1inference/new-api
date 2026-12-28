@@ -30,6 +30,8 @@ distributor.no_available_channel_task_plugin: "Нет доступного ка�
 distributor.invalid_request_parse_model: "не удалось определить модель"
 quota.user_insufficient: "Недостаточно средств на балансе, остаток: {{.Remaining}}"
 quota.pre_consume_insufficient: "Недостаточно средств для этого запроса: остаток {{.Remaining}}, требуется {{.Required}}"
+quota.output_reserve_insufficient: "Этот запрос может стоить до {{.Required}} при ответе до {{.Tokens}} токенов, а доступно {{.Remaining}}. Пополните баланс, уменьшите лимит ответа (max_tokens) или дождитесь завершения текущих запросов"
+quota.token_output_reserve_insufficient: "Этот запрос может стоить до {{.Required}} при ответе до {{.Tokens}} токенов, а это больше остатка лимита ключа API. Увеличьте лимит ключа или уменьшите лимит ответа (max_tokens)"
 quota.subscription_insufficient: "Квота подписки исчерпана или подписка не настроена: {{.Error}}"
 relay.model_price_not_configured: "Администратор ещё не задал цену модели {{.Model}}. Обратитесь к администратору сайта, чтобы включить эту модель."
 relay.model_price_not_configured_admin: "Цена модели {{.Model}} не задана. Включите режим самоиспользования в рабочих настройках системы или задайте цену модели в настройках групп и тарификации моделей."

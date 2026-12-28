@@ -12,6 +12,7 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
+	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/system_setting"
@@ -188,4 +189,19 @@ func TestChannelNoticesFollowEachAdministratorsSwitch(t *testing.T) {
 			"channel_test 通道测试完成",
 		},
 	}, received)
+}
+
+// Money reserved by running requests is not spent yet, so the low-balance
+// reminder counts it until the request settles.
+func TestWalletHoldLastsUntilSettlement(t *testing.T) {
+	const userID = 7300001
+	addWalletHold(userID, 5000)
+	addWalletHold(userID, 700)
+	first := &BillingSession{relayInfo: &relaycommon.RelayInfo{}, funding: &WalletFunding{userId: userID, consumed: 5000, held: 5000}, preConsumedQuota: 5000}
+	assert.Equal(t, 5700, walletHold(userID))
+	require.NoError(t, first.Settle(5000))
+	require.NoError(t, first.Settle(5000))
+	assert.Equal(t, 700, walletHold(userID))
+	addWalletHold(userID, -700)
+	assert.Zero(t, walletHold(userID))
 }

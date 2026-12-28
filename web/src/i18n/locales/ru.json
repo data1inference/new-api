@@ -5630,7 +5630,6 @@
     "Resend request failed": "Не удалось выполнить запрос к Resend",
     "Resend sender address is not configured or invalid": "Адрес отправителя Resend не задан или недействителен",
     "Reserve requested images; settle returned images.": "Резервирование по запрошенному количеству, расчёт — по полученному.",
-    "Reserve the estimated input cost multiplied by this value, without estimating output tokens. Defaults to 1; positive decimals such as 0.5 and 1.5 are supported. Final charges use actual usage. Per-request and task prices are unaffected.": "Резервируется оценочная стоимость ввода, умноженная на это значение, без оценки выходных токенов. По умолчанию 1; допустимы положительные дроби, например 0,5 и 1,5. Итоговая плата зависит от фактического использования. Тарифы за запрос и за задачу не меняются.",
     "Reserved for viewing complete channel keys after secure verification.": "Зарезервировано для просмотра полных ключей каналов после безопасной проверки.",
     "Reset": "Сброс",
     "Reset {{count}} active subscriptions": "Сброшено активных подписок: {{count}}",
@@ -7944,6 +7943,14 @@
     "General limit": "Общий лимит",
     "Per user, 0 = unlimited": "На одного пользователя, 0 = без ограничений",
     "Per user. 0 = the general limit applies.": "На одного пользователя. 0 = действует общий лимит.",
-    "maxConcurrent is optional. 0 or missing = the general limit applies": "maxConcurrent необязателен. 0 или отсутствует = действует общий лимит"
+    "maxConcurrent is optional. 0 or missing = the general limit applies": "maxConcurrent необязателен. 0 или отсутствует = действует общий лимит",
+    "Reserve the estimated input cost multiplied by this value. Defaults to 1; positive decimals such as 0.5 and 1.5 are supported. Final charges use actual usage. Per-request and task prices are unaffected.": "Резервируется оценочная стоимость ввода, умноженная на это значение. По умолчанию 1; допустимы положительные дроби, например 0,5 и 1,5. Итоговая плата зависит от фактического использования. Тарифы за запрос и за задачу не меняются.",
+    "Reserve the cost of the answer": "Резервировать стоимость ответа",
+    "Text requests also reserve the longest answer they can get, and the unused part is returned. A request the balance cannot cover is refused, so parallel requests cannot overspend. The bypass threshold does not apply to these requests.": "Для текстовых запросов резервируется и самый длинный возможный ответ, а неиспользованная часть возвращается. Если баланса не хватает, запрос отклоняется, поэтому параллельные запросы не уводят баланс в минус. Порог пропуска предсписания на такие запросы не действует.",
+    "Default answer length (tokens)": "Длина ответа по умолчанию (токены)",
+    "Reserved when a request sets no answer limit and the model has no entry of its own.": "Резервируется, если в запросе нет лимита ответа, а для модели нет своего значения.",
+    "Answer length per model (JSON)": "Длина ответа по моделям (JSON)",
+    "The longest answer each model gives when a request sets no limit, in tokens.": "Самый длинный ответ каждой модели в токенах, если в запросе нет лимита.",
+    "Enter a JSON object of model names and whole numbers above 0": "Укажите объект JSON: названия моделей и целые числа больше 0"
   }
 }

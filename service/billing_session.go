@@ -52,6 +52,7 @@ func (s *BillingSession) Settle(actualQuota int) error {
 	}
 	delta := actualQuota - s.preConsumedQuota
 	if delta == 0 {
+		s.releaseWalletHold()
 		s.settled = true
 		return nil
 	}
@@ -61,6 +62,7 @@ func (s *BillingSession) Settle(actualQuota int) error {
 			return err
 		}
 		s.fundingSettled = true
+		s.releaseWalletHold()
 	}
 	// 2) 调整令牌额度
 	var tokenErr error
@@ -114,6 +116,7 @@ func (s *BillingSession) Refund(c *gin.Context) {
 		if err := funding.Refund(); err != nil {
 			common.SysLog(common.LogText("error refunding billing source: %s", err.Error()))
 		}
+		s.releaseWalletHold()
 		if extraReserved > 0 && funding.Source() == BillingSourceSubscription && subscriptionId > 0 {
 			if err := model.PostConsumeUserSubscriptionDelta(subscriptionId, -int64(extraReserved)); err != nil {
 				common.SysLog(common.LogText("error refunding subscription extra reserved quota: %s", err.Error()))
@@ -126,6 +129,13 @@ func (s *BillingSession) Refund(c *gin.Context) {
 			}
 		}
 	})
+}
+
+func (s *BillingSession) releaseWalletHold() {
+	if wallet, ok := s.funding.(*WalletFunding); ok {
+		addWalletHold(wallet.userId, -wallet.held)
+		wallet.held = 0
+	}
 }
 
 // NeedsRefund 返回是否存在需要退还的预扣状态。
@@ -220,6 +230,10 @@ func (s *BillingSession) preConsume(c *gin.Context, quota int) *types.NewAPIErro
 	// ---- 1) 预扣令牌额度 ----
 	if effectiveQuota > 0 {
 		if err := PreConsumeTokenQuota(s.relayInfo, effectiveQuota); err != nil {
+			if s.relayInfo.ReservedOutputTokens > 0 && errors.Is(err, errInsufficientTokenQuota) {
+				err = errors.New(i18n.T(c, i18n.MsgQuotaTokenOutputReserveInsufficient, map[string]any{
+					"Required": logger.FormatQuota(effectiveQuota), "Tokens": s.relayInfo.ReservedOutputTokens}))
+			}
 			return types.NewErrorWithStatusCode(err, types.ErrorCodePreConsumeTokenQuotaFailed, http.StatusForbidden, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
 		}
 		s.tokenConsumed = effectiveQuota
@@ -242,7 +256,7 @@ func (s *BillingSession) preConsume(c *gin.Context, quota int) *types.NewAPIErro
 				userQuota = 0
 			}
 			return types.NewErrorWithStatusCode(
-				errors.New(i18n.T(c, i18n.MsgQuotaUserInsufficient, map[string]any{"Remaining": logger.FormatQuota(userQuota)})),
+				insufficientWalletError(c, s.relayInfo, userQuota, effectiveQuota),
 				types.ErrorCodeInsufficientUserQuota, http.StatusForbidden,
 				types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
 		}
@@ -259,6 +273,17 @@ func (s *BillingSession) preConsume(c *gin.Context, quota int) *types.NewAPIErro
 	s.syncRelayInfo()
 
 	return nil
+}
+
+// insufficientWalletError explains why the wallet cannot cover a reservation.
+// When the answer length is part of it, the client can also lower its limit.
+func insufficientWalletError(c *gin.Context, info *relaycommon.RelayInfo, remaining, required int) error {
+	values := map[string]any{"Remaining": logger.FormatQuota(remaining), "Required": logger.FormatQuota(required)}
+	if info.ReservedOutputTokens > 0 {
+		values["Tokens"] = info.ReservedOutputTokens
+		return errors.New(i18n.T(c, i18n.MsgQuotaOutputReserveInsufficient, values))
+	}
+	return errors.New(i18n.T(c, i18n.MsgQuotaPreConsumeInsufficient, values))
 }
 
 func (s *BillingSession) reserveFunding(delta int, requireAvailableQuota bool) error {
@@ -328,7 +353,7 @@ func (s *BillingSession) reserveToken(delta int) error {
 // shouldTrust 统一信任额度检查，适用于钱包和订阅。
 func (s *BillingSession) shouldTrust(c *gin.Context) bool {
 	// 异步任务（ForcePreConsume=true）必须预扣全额，不允许信任旁路
-	if s.relayInfo.ForcePreConsume {
+	if s.relayInfo.ForcePreConsume || s.relayInfo.ReservedOutputTokens > 0 {
 		return false
 	}
 
@@ -407,7 +432,7 @@ func NewBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preCons
 		}
 		if userQuota-preConsumedQuota < 0 {
 			return nil, types.NewErrorWithStatusCode(
-				errors.New(i18n.T(c, i18n.MsgQuotaPreConsumeInsufficient, map[string]any{"Remaining": logger.FormatQuota(userQuota), "Required": logger.FormatQuota(preConsumedQuota)})),
+				insufficientWalletError(c, relayInfo, userQuota, preConsumedQuota),
 				types.ErrorCodeInsufficientUserQuota, http.StatusForbidden,
 				types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
 		}

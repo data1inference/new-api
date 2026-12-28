@@ -5630,7 +5630,6 @@
     "Resend request failed": "Yêu cầu tới Resend thất bại",
     "Resend sender address is not configured or invalid": "Địa chỉ người gửi Resend chưa được cấu hình hoặc không hợp lệ",
     "Reserve requested images; settle returned images.": "Tạm trừ theo số ảnh yêu cầu, quyết toán theo số ảnh nhận được.",
-    "Reserve the estimated input cost multiplied by this value, without estimating output tokens. Defaults to 1; positive decimals such as 0.5 and 1.5 are supported. Final charges use actual usage. Per-request and task prices are unaffected.": "Giữ trước chi phí đầu vào ước tính nhân với hệ số này, không ước tính token đầu ra. Mặc định là 1; hỗ trợ số thập phân dương như 0,5 và 1,5. Phí cuối cùng dựa trên mức sử dụng thực tế. Giá theo yêu cầu và tác vụ không bị ảnh hưởng.",
     "Reserved for viewing complete channel keys after secure verification.": "Dành riêng để xem khóa kênh đầy đủ sau khi xác minh bảo mật.",
     "Reset": "Đặt lại",
     "Reset {{count}} active subscriptions": "Đã đặt lại {{count}} gói đăng ký đang hoạt động",
@@ -7944,6 +7943,14 @@
     "General limit": "Giới hạn chung",
     "Per user, 0 = unlimited": "Mỗi người dùng, 0 = không giới hạn",
     "Per user. 0 = the general limit applies.": "Mỗi người dùng. 0 = áp dụng giới hạn chung.",
-    "maxConcurrent is optional. 0 or missing = the general limit applies": "maxConcurrent là tùy chọn. 0 hoặc thiếu = áp dụng giới hạn chung"
+    "maxConcurrent is optional. 0 or missing = the general limit applies": "maxConcurrent là tùy chọn. 0 hoặc thiếu = áp dụng giới hạn chung",
+    "Reserve the estimated input cost multiplied by this value. Defaults to 1; positive decimals such as 0.5 and 1.5 are supported. Final charges use actual usage. Per-request and task prices are unaffected.": "Giữ trước chi phí đầu vào ước tính nhân với hệ số này. Mặc định là 1; hỗ trợ số thập phân dương như 0,5 và 1,5. Phí cuối cùng dựa trên mức sử dụng thực tế. Giá theo yêu cầu và tác vụ không bị ảnh hưởng.",
+    "Reserve the cost of the answer": "Giữ trước chi phí câu trả lời",
+    "Text requests also reserve the longest answer they can get, and the unused part is returned. A request the balance cannot cover is refused, so parallel requests cannot overspend. The bypass threshold does not apply to these requests.": "Yêu cầu văn bản cũng giữ trước chi phí cho câu trả lời dài nhất có thể, phần không dùng sẽ được hoàn lại. Yêu cầu vượt quá số dư bị từ chối, nên các yêu cầu song song không thể chi quá số dư. Ngưỡng bỏ qua không áp dụng cho các yêu cầu này.",
+    "Default answer length (tokens)": "Độ dài câu trả lời mặc định (token)",
+    "Reserved when a request sets no answer limit and the model has no entry of its own.": "Được giữ trước khi yêu cầu không đặt giới hạn và mô hình không có giá trị riêng.",
+    "Answer length per model (JSON)": "Độ dài câu trả lời theo mô hình (JSON)",
+    "The longest answer each model gives when a request sets no limit, in tokens.": "Câu trả lời dài nhất của mỗi mô hình khi yêu cầu không đặt giới hạn, tính bằng token.",
+    "Enter a JSON object of model names and whole numbers above 0": "Nhập đối tượng JSON gồm tên mô hình và số nguyên lớn hơn 0"
   }
 }
