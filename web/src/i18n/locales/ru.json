@@ -7952,6 +7952,8 @@
     "Answer length per model (JSON)": "Длина ответа по моделям (JSON)",
     "The longest answer each model gives when a request sets no limit, in tokens.": "Самый длинный ответ каждой модели в токенах, если в запросе нет лимита.",
     "Enter a JSON object of model names and whole numbers above 0": "Укажите объект JSON: названия моделей и целые числа больше 0",
-    "The answer was cut off at the length limit. For longer answers, raise or turn off Max Tokens in Parameters.": "Ответ обрезан: достигнут лимит длины. Для более длинных ответов увеличьте или отключите «Макс. токены» в параметрах."
+    "The answer was cut off at the length limit. For longer answers, raise or turn off Max Tokens in Parameters.": "Ответ обрезан: достигнут лимит длины. Для более длинных ответов увеличьте или отключите «Макс. токены» в параметрах.",
+    "Extra thinking per model (JSON)": "Дополнительное размышление по моделям (JSON)",
+    "Models that do not count their thinking inside the answer limit of a request. This many tokens are reserved on top of the limit.": "Модели, которые не считают размышление частью лимита ответа. Столько токенов резервируется сверх лимита запроса."
   }
 }

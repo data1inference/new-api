@@ -65,8 +65,9 @@ func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) hostty
 }
 
 // outputTokensToReserve returns how many answer tokens the reservation of a text
-// request must cover: the client's own limit, or the configured length for the
-// model, times the number of answers. It returns 0 for every other request.
+// request must cover: the client's own limit plus the thinking the model does not
+// count inside it, or the configured length for the model, times the number of
+// answers. It returns 0 for every other request.
 func outputTokensToReserve(info *relaycommon.RelayInfo, billingModelName string) float64 {
 	setting := operation_setting.GetQuotaSetting()
 	if !setting.ReserveOutputCost {
@@ -94,6 +95,8 @@ func outputTokensToReserve(info *relaycommon.RelayInfo, billingModelName string)
 	}
 	if limit == 0 {
 		limit = uint(max(setting.OutputTokensFor(billingModelName, info.OriginModelName), 0))
+	} else {
+		limit += uint(setting.ThinkingTokensFor(billingModelName, info.OriginModelName))
 	}
 	return float64(limit) * float64(max(answers, 1))
 }

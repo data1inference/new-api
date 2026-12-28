@@ -214,6 +214,7 @@ func TestPreConsumePolicyDatabaseMatrix(t *testing.T) {
 				"quota_setting.reserve_output_cost":    "false",
 				"quota_setting.default_output_tokens":  "4000",
 				"quota_setting.model_output_tokens":    `{"policy-model":1000}`,
+				"quota_setting.model_thinking_tokens":  `{"policy-model":1000}`,
 			} {
 				var response struct{ Success bool }
 				modelManagementRequest(t, UpdateOption, http.MethodPut, "/api/option/", OptionUpdateRequest{Key: key, Value: value}, &response)
@@ -242,7 +243,7 @@ func TestPreConsumePolicyDatabaseMatrix(t *testing.T) {
 				{"pre_consume_multiplier", "1e309"}, {"pre_consume_multiplier", ""},
 				{"reserve_output_cost", "maybe"}, {"default_output_tokens", "0"},
 				{"default_output_tokens", "1.5"}, {"default_output_tokens", "1073741824"},
-				{"model_output_tokens", "[]"}, {"model_output_tokens", `{"policy-model":0}`},
+				{"model_output_tokens", "[]"}, {"model_output_tokens", `{"policy-model":0}`}, {"model_thinking_tokens", `{"policy-model":0}`},
 			} {
 				key := "quota_setting." + tc.key
 				var response struct{ Success bool }

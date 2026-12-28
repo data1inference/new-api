@@ -281,6 +281,7 @@ export type BillingSettings = {
   'quota_setting.reserve_output_cost': boolean
   'quota_setting.default_output_tokens': number
   'quota_setting.model_output_tokens': string
+  'quota_setting.model_thinking_tokens': string
   QuotaPerUnit: number
   USDExchangeRate: number
   'general_setting.quota_display_type': string

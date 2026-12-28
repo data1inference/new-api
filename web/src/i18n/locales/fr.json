@@ -7952,6 +7952,8 @@
     "Answer length per model (JSON)": "Longueur de réponse par modèle (JSON)",
     "The longest answer each model gives when a request sets no limit, in tokens.": "La réponse la plus longue de chaque modèle quand la requête ne fixe pas de limite, en tokens.",
     "Enter a JSON object of model names and whole numbers above 0": "Saisissez un objet JSON de noms de modèles et de nombres entiers supérieurs à 0",
-    "The answer was cut off at the length limit. For longer answers, raise or turn off Max Tokens in Parameters.": "La réponse a été coupée à la limite de longueur. Pour des réponses plus longues, augmentez ou désactivez le nombre maximal de tokens dans les paramètres."
+    "The answer was cut off at the length limit. For longer answers, raise or turn off Max Tokens in Parameters.": "La réponse a été coupée à la limite de longueur. Pour des réponses plus longues, augmentez ou désactivez le nombre maximal de tokens dans les paramètres.",
+    "Extra thinking per model (JSON)": "Réflexion supplémentaire par modèle (JSON)",
+    "Models that do not count their thinking inside the answer limit of a request. This many tokens are reserved on top of the limit.": "Modèles qui ne comptent pas leur réflexion dans la limite de réponse. Ce nombre de tokens est réservé en plus de la limite."
   }
 }
