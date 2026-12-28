@@ -59,7 +59,7 @@ const outputTokensSchema = z.record(
   z.number().int().min(1).max(MAX_OUTPUT_TOKENS)
 )
 
-function isModelOutputTokens(value: string): boolean {
+function isModelTokens(value: string): boolean {
   try {
     return outputTokensSchema.safeParse(JSON.parse(value)).success
   } catch {
@@ -93,7 +93,13 @@ const quotaSchema = z.object({
       .max(MAX_OUTPUT_TOKENS, {
         error: () => i18next.t('Please enter a valid number'),
       }),
-    model_output_tokens: z.string().refine(isModelOutputTokens, {
+    model_output_tokens: z.string().refine(isModelTokens, {
+      error: () =>
+        i18next.t(
+          'Enter a JSON object of model names and whole numbers above 0'
+        ),
+    }),
+    model_thinking_tokens: z.string().refine(isModelTokens, {
       error: () =>
         i18next.t(
           'Enter a JSON object of model names and whole numbers above 0'
@@ -405,6 +411,26 @@ export function QuotaSettingsSection({
                       'The longest answer each model gives when a request sets no limit, in tokens.'
                     )}{' '}
                     {`{"model-name": 64000}`}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='quota_setting.model_thinking_tokens'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Extra thinking per model (JSON)')}</FormLabel>
+                  <FormControl>
+                    <Textarea rows={6} className='font-mono' {...field} />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'Models that do not count their thinking inside the answer limit of a request. This many tokens are reserved on top of the limit.'
+                    )}{' '}
+                    {`{"model-name": 32000}`}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

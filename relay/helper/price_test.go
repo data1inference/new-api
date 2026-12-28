@@ -817,12 +817,13 @@ func TestModelPriceHelperReservesOutputCost(t *testing.T) {
 	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{"reserve-ratio":1.5}`))
 	require.NoError(t, ratio_setting.UpdateCompletionRatioByJSONString(`{"reserve-ratio":5}`))
 	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{
-		"billing_setting.billing_mode":         `{"reserve-tiered":"tiered_expr","reserve-listed":"tiered_expr","reserve-fixed":"tiered_expr"}`,
-		"billing_setting.billing_expr":         `{"reserve-tiered":"len <= 1200 ? tier(\"base\", p * 3 + c * 15) : tier(\"long\", p * 30 + c * 150)","reserve-listed":"tier(\"base\", p * 3 + c * 15)","reserve-fixed":"tier(\"base\", fixed(0.01))"}`,
+		"billing_setting.billing_mode":         `{"reserve-tiered":"tiered_expr","reserve-listed":"tiered_expr","reserve-thinking":"tiered_expr","reserve-fixed":"tiered_expr"}`,
+		"billing_setting.billing_expr":         `{"reserve-tiered":"len <= 1200 ? tier(\"base\", p * 3 + c * 15) : tier(\"long\", p * 30 + c * 150)","reserve-listed":"tier(\"base\", p * 3 + c * 15)","reserve-thinking":"tier(\"base\", p * 3 + c * 15)","reserve-fixed":"tier(\"base\", fixed(0.01))"}`,
 		"group_ratio_setting.group_ratio":      `{"default":1,"free":0}`,
 		"quota_setting.pre_consume_multiplier": "2",
 		"quota_setting.default_output_tokens":  "2000",
 		"quota_setting.model_output_tokens":    `{"reserve-listed":500}`,
+		"quota_setting.model_thinking_tokens":  `{"reserve-ratio":1000,"reserve-thinking":1000}`,
 	}))
 	tokens := func(n uint) *uint { return &n }
 	answers := func(n int) *int { return &n }
@@ -845,7 +846,10 @@ func TestModelPriceHelperReservesOutputCost(t *testing.T) {
 		{name: "responses", model: "reserve-tiered", request: &dto.OpenAIResponsesRequest{MaxOutputTokens: tokens(1000)}, want: 10500, wantTokens: 1000},
 		{name: "responses compaction", model: "reserve-tiered", request: &dto.OpenAIResponsesCompactionRequest{}, want: 18000, wantTokens: 2000},
 		{name: "gemini candidates", model: "reserve-tiered", request: &dto.GeminiChatRequest{GenerationConfig: dto.GeminiChatGenerationConfig{MaxOutputTokens: tokens(1000), CandidateCount: answers(2)}}, want: 18000, wantTokens: 2000},
-		{name: "ratio price", model: "reserve-ratio", request: &dto.GeneralOpenAIRequest{MaxTokens: tokens(1000)}, want: 10500, wantTokens: 1000},
+		{name: "thinking comes on top of the limit", model: "reserve-thinking", request: &dto.GeneralOpenAIRequest{MaxTokens: tokens(1000)}, want: 18000, wantTokens: 2000},
+		{name: "each answer thinks", model: "reserve-thinking", request: &dto.GeneralOpenAIRequest{MaxTokens: tokens(1000), N: answers(2)}, want: 33000, wantTokens: 4000},
+		{name: "no limit already covers thinking", model: "reserve-thinking", request: &dto.GeneralOpenAIRequest{}, want: 18000, wantTokens: 2000},
+		{name: "ratio price", model: "reserve-ratio", request: &dto.GeneralOpenAIRequest{MaxTokens: tokens(1000)}, want: 18000, wantTokens: 2000},
 		{name: "price per request", model: "reserve-fixed", request: &dto.GeneralOpenAIRequest{MaxTokens: tokens(1000)}, want: 5000},
 		{name: "embedding", model: "reserve-tiered", request: &dto.EmbeddingRequest{}, want: 3000},
 		{name: "free group", model: "reserve-tiered", group: "free", request: &dto.GeneralOpenAIRequest{MaxTokens: tokens(1000)}, want: 0, wantTokens: 1000},

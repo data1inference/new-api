@@ -22,6 +22,9 @@ type QuotaSetting struct {
 	// no limit itself; ModelOutputTokens overrides it per model.
 	DefaultOutputTokens int            `json:"default_output_tokens"`
 	ModelOutputTokens   map[string]int `json:"model_output_tokens"`
+	// ModelThinkingTokens lists models that do not count their thinking inside
+	// the client's answer limit, with the tokens to reserve on top of the limit.
+	ModelThinkingTokens map[string]int `json:"model_thinking_tokens"`
 }
 
 // 默认配置
@@ -31,6 +34,7 @@ var quotaSetting = QuotaSetting{
 	PreConsumeMultiplier:      1,
 	DefaultOutputTokens:       128000,
 	ModelOutputTokens:         map[string]int{},
+	ModelThinkingTokens:       map[string]int{},
 }
 
 // maxOutputTokensSetting matches the bound on client max_tokens fields.
@@ -59,7 +63,7 @@ func ValidateQuotaOption(key, value string) error {
 			return fmt.Errorf("%s must be a whole number from 1 to %d", key, maxOutputTokensSetting)
 		}
 		return nil
-	case "quota_setting.model_output_tokens":
+	case "quota_setting.model_output_tokens", "quota_setting.model_thinking_tokens":
 		var limits map[string]int
 		if err := common.UnmarshalJsonStr(value, &limits); err != nil {
 			return fmt.Errorf("%s must be a JSON object of model names and whole numbers: %w", key, err)
@@ -93,6 +97,17 @@ func (s *QuotaSetting) OutputTokensFor(modelNames ...string) int {
 		}
 	}
 	return s.DefaultOutputTokens
+}
+
+// ThinkingTokensFor returns the tokens to reserve on top of a client's answer
+// limit. The first model name with an entry wins.
+func (s *QuotaSetting) ThinkingTokensFor(modelNames ...string) int {
+	for _, name := range modelNames {
+		if tokens := s.ModelThinkingTokens[name]; tokens > 0 {
+			return tokens
+		}
+	}
+	return 0
 }
 
 // InputPreConsumeMultiplier rejects invalid runtime settings as well as invalid saves.

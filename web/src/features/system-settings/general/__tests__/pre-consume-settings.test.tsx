@@ -52,6 +52,7 @@ function Fixture() {
               reserve_output_cost: false,
               default_output_tokens: 128000,
               model_output_tokens: '{}',
+              model_thinking_tokens: '{}',
             },
           }}
         />
@@ -158,8 +159,12 @@ test('the output reservation saves the switch and the model lengths', async () =
     screen.getByRole('textbox', { name: 'Answer length per model (JSON)' }),
     { target: { value: '{"model-a": 64000}' } }
   )
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Extra thinking per model (JSON)' }),
+    { target: { value: '{"model-b": 32000}' } }
+  )
   fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
-  await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(api.put).toHaveBeenCalledTimes(3))
   expect(api.put).toHaveBeenCalledWith('/api/option/', {
     key: 'quota_setting.reserve_output_cost',
     value: true,
@@ -167,6 +172,10 @@ test('the output reservation saves the switch and the model lengths', async () =
   expect(api.put).toHaveBeenCalledWith('/api/option/', {
     key: 'quota_setting.model_output_tokens',
     value: '{"model-a": 64000}',
+  })
+  expect(api.put).toHaveBeenCalledWith('/api/option/', {
+    key: 'quota_setting.model_thinking_tokens',
+    value: '{"model-b": 32000}',
   })
 })
 

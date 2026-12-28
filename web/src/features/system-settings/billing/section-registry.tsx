@@ -73,6 +73,8 @@ const BILLING_SECTIONS = [
             default_output_tokens:
               settings['quota_setting.default_output_tokens'],
             model_output_tokens: settings['quota_setting.model_output_tokens'],
+            model_thinking_tokens:
+              settings['quota_setting.model_thinking_tokens'],
             enable_free_model_pre_consume:
               settings['quota_setting.enable_free_model_pre_consume'],
           },

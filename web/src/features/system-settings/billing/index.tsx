@@ -35,6 +35,7 @@ const defaultBillingSettings: BillingSettings = {
   'quota_setting.reserve_output_cost': false,
   'quota_setting.default_output_tokens': 128000,
   'quota_setting.model_output_tokens': '{}',
+  'quota_setting.model_thinking_tokens': '{}',
   QuotaPerUnit: 500000,
   USDExchangeRate: 7,
   'general_setting.quota_display_type': 'USD',
