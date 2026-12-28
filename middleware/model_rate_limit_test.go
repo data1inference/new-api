@@ -3,8 +3,10 @@ package middleware
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -181,7 +183,9 @@ func TestModelRateLimitCountsConfiguredGroupsSeparately(t *testing.T) {
 				useRateLimitMiniRedis(t)
 			}
 			setting.ModelRequestRateLimitCount, setting.ModelRequestRateLimitSuccessCount = tc.counts[0], tc.counts[1]
-			setting.ModelRequestRateLimitGroup = map[string][2]int{"a": tc.counts, "b": tc.counts}
+			setting.ModelRequestRateLimitGroup = map[string][3]int{
+				"a": {tc.counts[0], tc.counts[1]}, "b": {tc.counts[0], tc.counts[1]},
+			}
 			userID := 7200000 + int(modelRateLimitTestUsers.Add(1))
 			router := gin.New()
 			router.GET("/:group", func(c *gin.Context) {
@@ -196,4 +200,117 @@ func TestModelRateLimitCountsConfiguredGroupsSeparately(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Only requests that are still running count toward the concurrency limit, and
+// a refused request does not use up the per-period limit.
+func TestModelRequestConcurrencyLimit(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	previousEnabled, previousMinutes := setting.ModelRequestRateLimitEnabled, setting.ModelRequestRateLimitDurationMinutes
+	previousTotal, previousSuccess := setting.ModelRequestRateLimitCount, setting.ModelRequestRateLimitSuccessCount
+	previousConcurrent, previousGroups := setting.ModelRequestConcurrencyLimit, setting.ModelRequestRateLimitGroup
+	previousRedisEnabled, previousWait := common.RedisEnabled, modelConcurrency.maxWait
+	t.Cleanup(func() {
+		modelConcurrency.maxWait = previousWait
+		setting.ModelRequestRateLimitEnabled, setting.ModelRequestRateLimitDurationMinutes = previousEnabled, previousMinutes
+		setting.ModelRequestRateLimitCount, setting.ModelRequestRateLimitSuccessCount = previousTotal, previousSuccess
+		setting.ModelRequestConcurrencyLimit, setting.ModelRequestRateLimitGroup = previousConcurrent, previousGroups
+		common.RedisEnabled = previousRedisEnabled
+	})
+	setting.ModelRequestRateLimitEnabled, setting.ModelRequestRateLimitDurationMinutes = true, 1
+	common.RedisEnabled = false
+
+	modelConcurrency.maxWait = 20 * time.Millisecond
+
+	for _, tc := range []struct {
+		name    string
+		general int
+		groups  string
+		want    int // requests that may run at once; 0 means no limit
+	}{
+		{name: "group limit", general: 1, groups: `{"a": [5, 5, 2]}`, want: 2},
+		{name: "group without its own value", general: 2, groups: `{"a": [5, 5]}`, want: 2},
+		{name: "unlisted group", general: 2, groups: `{}`, want: 2},
+		{name: "no limit", groups: `{"a": [5, 5]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setting.ModelRequestRateLimitCount, setting.ModelRequestRateLimitSuccessCount = 5, 5
+			setting.ModelRequestConcurrencyLimit = tc.general
+			require.NoError(t, setting.CheckModelRequestRateLimitGroup(tc.groups))
+			require.NoError(t, setting.UpdateModelRequestRateLimitGroupByJSONString(tc.groups))
+
+			userID := 7200000 + int(modelRateLimitTestUsers.Add(1))
+			entered, release := make(chan struct{}), make(chan struct{})
+			router := gin.New()
+			router.Use(gin.CustomRecoveryWithWriter(io.Discard, func(c *gin.Context, _ any) {
+				c.AbortWithStatus(http.StatusInternalServerError)
+			}))
+			router.GET("/:outcome", func(c *gin.Context) {
+				c.Set("id", userID)
+				common.SetContextKey(c, constant.ContextKeyTokenGroup, "a")
+			}, ModelRequestRateLimit(), func(c *gin.Context) {
+				if c.Param("outcome") == "running" {
+					entered <- struct{}{}
+					<-release
+					panic("the slot must be freed")
+				}
+				c.Status(http.StatusOK)
+			})
+
+			running := tc.want
+			if running == 0 {
+				running = 3
+			}
+			var finished sync.WaitGroup
+			for range running {
+				finished.Go(func() { performRateLimitRequest(router, "/running", "127.0.0.1:1000") })
+				<-entered
+			}
+			if tc.want > 0 {
+				for range 5 {
+					resp := performRateLimitRequest(router, "/quick", "127.0.0.1:1000")
+					require.Equal(t, http.StatusTooManyRequests, resp.Code)
+					assert.Contains(t, resp.Body.String(), i18n.Translate("", i18n.MsgRateLimitConcurrentReached, map[string]any{"Max": tc.want}))
+				}
+			}
+			close(release)
+			finished.Wait()
+			assert.Equal(t, http.StatusOK, performRateLimitRequest(router, "/quick", "127.0.0.1:1000").Code)
+			modelConcurrency.mutex.Lock()
+			defer modelConcurrency.mutex.Unlock()
+			assert.Empty(t, modelConcurrency.running)
+			assert.Empty(t, modelConcurrency.waiting)
+		})
+	}
+
+	assert.Error(t, setting.CheckModelRequestRateLimitGroup(`{"a": [5, 5, -1]}`))
+}
+
+// A request that arrives while the previous one is still being settled waits
+// for the slot instead of being refused; requests beyond the queue do not wait.
+func TestModelConcurrencyLimiterWaitsForSlot(t *testing.T) {
+	limiter := &modelConcurrencyLimiter{running: map[string]int{}, waiting: map[string]int{}, maxWait: time.Minute}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	require.True(t, limiter.acquire(ctx, "user", 1))
+
+	waited := make(chan bool)
+	startWaiter := func() {
+		go func() { waited <- limiter.acquire(ctx, "user", 1) }()
+		require.Eventually(t, func() bool {
+			limiter.mutex.Lock()
+			defer limiter.mutex.Unlock()
+			return limiter.waiting["user"] == 1
+		}, 5*time.Second, time.Millisecond)
+	}
+	startWaiter()
+	assert.False(t, limiter.acquire(ctx, "user", 1), "only one request may wait")
+	assert.True(t, limiter.acquire(ctx, "other", 1), "users do not share slots")
+
+	limiter.release("user")
+	assert.True(t, <-waited)
+
+	startWaiter()
+	cancel()
+	assert.False(t, <-waited, "a client that hung up stops waiting")
 }

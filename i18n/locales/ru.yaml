@@ -14,6 +14,7 @@ auth.token_group_deprecated: "Группа {{.Group}} больше не подд
 auth.channel_select_forbidden: "Обычные пользователи не могут выбирать канал"
 rate_limit.reached: "Достигнут лимит запросов: не более {{.Max}} за {{.Minutes}} мин."
 rate_limit.total_reached: "Достигнут общий лимит запросов: не более {{.Max}} за {{.Minutes}} мин., включая неудачные. Проверьте правильность запросов"
+rate_limit.concurrent_reached: "Достигнут лимит одновременных запросов: не более {{.Max}}. Дождитесь завершения одного из текущих запросов"
 distributor.invalid_request: "Недопустимый запрос: {{.Error}}"
 distributor.invalid_channel_id: "Недопустимый ID канала"
 distributor.channel_disabled: "Этот канал отключён"

@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -24,6 +25,68 @@ const (
 	ModelRequestRateLimitSuccessCountMark = "MRRLS"
 	modelRateLimitTimeFormat              = "2006-01-02T15:04:05.000Z"
 )
+
+// modelConcurrencyLimiter counts the model requests each subject has running.
+// The count lives in this process, so a restart cannot leave slots taken; with
+// several gateway instances, each one applies the limit on its own.
+type modelConcurrencyLimiter struct {
+	mutex   sync.Mutex
+	running map[string]int
+	waiting map[string]int
+	// maxWait covers the settlement work that still runs after the client has
+	// the full reply. Without it a client that sends its next request at once
+	// would be refused although it stays within the limit.
+	maxWait time.Duration
+}
+
+var modelConcurrency = &modelConcurrencyLimiter{
+	running: make(map[string]int),
+	waiting: make(map[string]int),
+	maxWait: time.Second,
+}
+
+const modelConcurrencyPollInterval = 10 * time.Millisecond
+
+// acquire takes a slot, waiting up to maxWait for one to become free. At most
+// limit requests per subject wait; any further ones are refused immediately.
+func (l *modelConcurrencyLimiter) acquire(ctx context.Context, subject string, limit int) bool {
+	l.mutex.Lock()
+	defer l.mutex.Unlock()
+	if limit <= 0 || l.running[subject] < limit {
+		l.running[subject]++
+		return true
+	}
+	if l.waiting[subject] >= limit {
+		return false
+	}
+
+	l.waiting[subject]++
+	defer decrementCount(l.waiting, subject)
+	deadline := time.Now().Add(l.maxWait)
+	for time.Now().Before(deadline) && ctx.Err() == nil {
+		l.mutex.Unlock()
+		time.Sleep(modelConcurrencyPollInterval)
+		l.mutex.Lock()
+		if l.running[subject] < limit {
+			l.running[subject]++
+			return true
+		}
+	}
+	return false
+}
+
+func (l *modelConcurrencyLimiter) release(subject string) {
+	l.mutex.Lock()
+	defer l.mutex.Unlock()
+	decrementCount(l.running, subject)
+}
+
+func decrementCount(counts map[string]int, subject string) {
+	counts[subject]--
+	if counts[subject] <= 0 {
+		delete(counts, subject)
+	}
+}
 
 // 检查Redis中的请求限制
 func checkRedisRateLimit(ctx context.Context, rdb *redis.Client, key string, maxCount int, duration int64) (bool, error) {
@@ -182,6 +245,7 @@ func ModelRequestRateLimit() func(c *gin.Context) {
 		duration := rateLimitDurationSeconds(setting.ModelRequestRateLimitDurationMinutes)
 		totalMaxCount := setting.ModelRequestRateLimitCount
 		successMaxCount := setting.ModelRequestRateLimitSuccessCount
+		concurrentMaxCount := setting.ModelRequestConcurrencyLimit
 
 		// 获取分组
 		group := common.GetContextKeyString(c, constant.ContextKeyTokenGroup)
@@ -192,12 +256,23 @@ func ModelRequestRateLimit() func(c *gin.Context) {
 		// 获取分组的限流配置。配置了独立限流的分组按用户和分组单独计数，
 		// 其余分组共用该用户的全局计数
 		subject := strconv.Itoa(c.GetInt("id"))
-		groupTotalCount, groupSuccessCount, found := setting.GetGroupRateLimit(group)
+		groupTotalCount, groupSuccessCount, groupConcurrentCount, found := setting.GetGroupRateLimit(group)
 		if found {
 			totalMaxCount = groupTotalCount
 			successMaxCount = groupSuccessCount
 			subject += ":" + group
+			if groupConcurrentCount > 0 {
+				concurrentMaxCount = groupConcurrentCount
+			}
 		}
+
+		// Checked before the per-period limits, so a refusal here does not use
+		// them up. The slot is held until the reply is complete.
+		if !modelConcurrency.acquire(c.Request.Context(), subject, concurrentMaxCount) {
+			abortWithOpenAiMessage(c, http.StatusTooManyRequests, i18n.T(c, i18n.MsgRateLimitConcurrentReached, map[string]any{"Max": concurrentMaxCount}))
+			return
+		}
+		defer modelConcurrency.release(subject)
 
 		// 根据存储类型选择并执行限流处理器
 		if common.RedisEnabled {

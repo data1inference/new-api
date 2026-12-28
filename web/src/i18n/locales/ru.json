@@ -7938,6 +7938,12 @@
     "A check is already running": "Проверка уже выполняется",
     "This price change can no longer be cancelled": "Это изменение цен уже нельзя отменить",
     "This price change can no longer be approved": "Это изменение цен уже нельзя подтвердить",
-    "This price change does not need approval": "Это изменение цен не требует подтверждения"
+    "This price change does not need approval": "Это изменение цен не требует подтверждения",
+    "Max simultaneous requests": "Макс. одновременных запросов",
+    "Max Simultaneous": "Макс. одновременных",
+    "General limit": "Общий лимит",
+    "Per user, 0 = unlimited": "На одного пользователя, 0 = без ограничений",
+    "Per user. 0 = the general limit applies.": "На одного пользователя. 0 = действует общий лимит.",
+    "maxConcurrent is optional. 0 or missing = the general limit applies": "maxConcurrent необязателен. 0 или отсутствует = действует общий лимит"
   }
 }

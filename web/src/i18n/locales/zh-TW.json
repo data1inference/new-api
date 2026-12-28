@@ -7938,6 +7938,12 @@
     "A check is already running": "A check is already running",
     "This price change can no longer be cancelled": "This price change can no longer be cancelled",
     "This price change can no longer be approved": "This price change can no longer be approved",
-    "This price change does not need approval": "This price change does not need approval"
+    "This price change does not need approval": "This price change does not need approval",
+    "Max simultaneous requests": "最大並發請求數",
+    "Max Simultaneous": "最大並發數",
+    "General limit": "通用限制",
+    "Per user, 0 = unlimited": "按使用者計算，0 = 不限制",
+    "Per user. 0 = the general limit applies.": "按使用者計算。0 = 使用通用限制。",
+    "maxConcurrent is optional. 0 or missing = the general limit applies": "maxConcurrent 可選。0 或缺省 = 使用通用限制"
   }
 }
