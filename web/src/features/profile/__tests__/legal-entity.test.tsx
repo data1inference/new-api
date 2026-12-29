@@ -71,13 +71,25 @@ describe('company details on the profile page', () => {
     expect(screen.getByLabelText('Email (optional)')).toHaveValue(
       'user@example.com'
     )
-    expect(screen.getByLabelText('Street (postal)')).toBeDisabled()
+    expect(screen.queryByLabelText('Street (postal)')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
     expect(await screen.findAllByText('This field is required')).toHaveLength(8) // the country is preselected
     expect(
       screen.getByText('Consent to data processing is required')
     ).toBeVisible()
     expect(put).not.toHaveBeenCalled()
+  })
+
+  it('asks for a postal address only when it differs from the legal one', async () => {
+    renderCard(saved)
+    expect(screen.queryByLabelText('Street (postal)')).toBeNull()
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Same as legal address' })
+    )
+    expect(screen.getByLabelText('Street (postal)')).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
+    // Street, postal code and city; the country is preselected.
+    expect(await screen.findAllByText('This field is required')).toHaveLength(3)
   })
 
   it('warns before erasing saved details and then deletes them', async () => {

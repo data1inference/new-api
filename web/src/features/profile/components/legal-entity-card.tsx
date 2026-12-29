@@ -296,17 +296,15 @@ export function LegalEntityCard(props: LegalEntityCardProps) {
 
   const addressFields = (
     prefix: 'legal_address' | 'postal_address',
-    streetLabel: string,
-    disabled: boolean
+    streetLabel: string
   ) => (
     <>
-      {textField(`${prefix}.street`, streetLabel, { disabled, maxLength: 255 })}
+      {textField(`${prefix}.street`, streetLabel, { maxLength: 255 })}
       <div className='grid gap-3 sm:grid-cols-2'>
         {textField(`${prefix}.postal_code`, t('Postal code'), {
-          disabled,
           maxLength: 12,
         })}
-        {textField(`${prefix}.city`, t('City'), { disabled, maxLength: 100 })}
+        {textField(`${prefix}.city`, t('City'), { maxLength: 100 })}
       </div>
       <FormField
         control={form.control}
@@ -319,7 +317,6 @@ export function LegalEntityCard(props: LegalEntityCardProps) {
                 options={countries}
                 value={field.value}
                 onValueChange={(value) => field.onChange(value ?? '')}
-                disabled={disabled}
                 aria-label={t('Country')}
               />
             </FormControl>
@@ -411,11 +408,7 @@ export function LegalEntityCard(props: LegalEntityCardProps) {
 
               <div className='space-y-3'>
                 <h3 className='text-sm font-semibold'>{t('Legal address')}</h3>
-                {addressFields(
-                  'legal_address',
-                  t('Street, building, office'),
-                  false
-                )}
+                {addressFields('legal_address', t('Street, building, office'))}
                 <h3 className='pt-2 text-sm font-semibold'>
                   {t('Postal address')}
                 </h3>
@@ -434,11 +427,8 @@ export function LegalEntityCard(props: LegalEntityCardProps) {
                     </FormItem>
                   )}
                 />
-                {addressFields(
-                  'postal_address',
-                  t('Street (postal)'),
-                  postalSameAsLegal
-                )}
+                {!postalSameAsLegal &&
+                  addressFields('postal_address', t('Street (postal)'))}
               </div>
 
               <div className='space-y-3'>
