@@ -56,6 +56,8 @@ import { COUNTRY_CODES } from '../lib/countries'
 import { findBelarusBank, splitRegistryAddress } from '../lib/legal-entity'
 
 const REQUIRED = 'This field is required'
+// Field labels sit a step below the entered values in colour and size.
+const FIELD_LABEL = 'text-foreground/70 text-[13px]'
 
 const addressSchema = z.object({
   street: z.string(),
@@ -275,7 +277,7 @@ export function LegalEntityCard(props: LegalEntityCardProps) {
       name={name}
       render={({ field }) => (
         <FormItem>
-          <FormLabel>{label}</FormLabel>
+          <FormLabel className={FIELD_LABEL}>{label}</FormLabel>
           <FormControl>
             <Input
               {...field}
@@ -311,7 +313,7 @@ export function LegalEntityCard(props: LegalEntityCardProps) {
         name={`${prefix}.country`}
         render={({ field }) => (
           <FormItem>
-            <FormLabel>{t('Country')}</FormLabel>
+            <FormLabel className={FIELD_LABEL}>{t('Country')}</FormLabel>
             <FormControl>
               <Combobox
                 options={countries}
@@ -363,20 +365,38 @@ export function LegalEntityCard(props: LegalEntityCardProps) {
                 {textField('name', t('Organization name'), {
                   maxLength: 255,
                 })}
-                {textField('tax_id', t('Taxpayer number (UNP / INN)'), {
-                  maxLength: 20,
-                })}
-                {legalCountry === 'BY' && (
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    onClick={handleLookup}
-                    disabled={lookingUp}
-                  >
-                    {t('Fill in by UNP')}
-                  </Button>
-                )}
+                <FormField
+                  control={form.control}
+                  name='tax_id'
+                  render={({ field }) => (
+                    <FormItem>
+                      <div className='flex flex-wrap items-center gap-2'>
+                        <FormLabel className={`${FIELD_LABEL} shrink-0`}>
+                          {t('Taxpayer number (UNP / INN)')}
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            {...field}
+                            maxLength={20}
+                            className='w-32 min-w-0 flex-1'
+                          />
+                        </FormControl>
+                        {legalCountry === 'BY' && (
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='sm'
+                            onClick={handleLookup}
+                            disabled={lookingUp}
+                          >
+                            {t('Fill in by UNP')}
+                          </Button>
+                        )}
+                      </div>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
                 <h3 className='pt-2 text-sm font-semibold'>{t('Contacts')}</h3>
                 {textField('phone', t('Phone (optional)'), {
                   type: 'tel',
