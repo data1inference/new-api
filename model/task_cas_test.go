@@ -59,6 +59,7 @@ func TestMain(m *testing.M) {
 		&UserSubscription{},
 		&UserOAuthBinding{},
 		&PriceChangeNotice{},
+		&LegalEntity{},
 		&PerfMetric{},
 		&SystemInstance{},
 		&SystemTask{},

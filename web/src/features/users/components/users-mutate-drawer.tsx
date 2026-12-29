@@ -98,6 +98,7 @@ import {
   transformUserToFormDefaults,
 } from '../lib'
 import type { User } from '../types'
+import { UserLegalEntitySection } from './user-legal-entity-section'
 import { UserQuotaDialog } from './user-quota-dialog'
 import { useUsers } from './users-provider'
 
@@ -592,6 +593,9 @@ export function UsersMutateDrawer({
                     ))}
                   </div>
                 </SideDrawerSection>
+              )}
+              {open && currentRow && (
+                <UserLegalEntitySection userId={currentRow.id} />
               )}
             </form>
           </Form>

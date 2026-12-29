@@ -1042,6 +1042,9 @@ func (user *User) HardDelete() (int64, error) {
 		if err := tx.Where("user_id = ?", user.Id).Delete(&PriceChangeNotice{}).Error; err != nil {
 			return err
 		}
+		if err := tx.Where("user_id = ?", user.Id).Delete(&LegalEntity{}).Error; err != nil {
+			return err
+		}
 		return tx.Unscoped().Delete(user).Error
 	})
 	if err != nil {

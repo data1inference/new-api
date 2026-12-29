@@ -104,6 +104,10 @@ func SetApiRouter(router *gin.Engine) {
 				selfRoute.GET("/models", controller.GetUserModels)
 				selfRoute.PUT("/self", middleware.CriticalRateLimit(), middleware.DisableCache(), controller.UpdateSelf)
 				selfRoute.DELETE("/self", middleware.DisableCache(), controller.DeleteSelf)
+				selfRoute.GET("/self/legal_entity", controller.GetSelfLegalEntity)
+				selfRoute.PUT("/self/legal_entity", middleware.UserCriticalRateLimit("legal-entity"), controller.UpdateSelfLegalEntity)
+				selfRoute.DELETE("/self/legal_entity", middleware.UserCriticalRateLimit("legal-entity"), controller.DeleteSelfLegalEntity)
+				selfRoute.GET("/self/legal_entity/lookup", middleware.UserCriticalRateLimit("legal-entity-lookup"), controller.LookupTaxpayer)
 				accessTokenRoute := selfRoute.Group("/access_tokens")
 				accessTokenRoute.Use(middleware.DisableCache())
 				{
@@ -166,6 +170,7 @@ func SetApiRouter(router *gin.Engine) {
 				adminRoute.DELETE("/:id/oauth/bindings/:provider_id", controller.UnbindCustomOAuthByAdmin)
 				adminRoute.DELETE("/:id/bindings/:binding_type", controller.AdminClearUserBinding)
 				adminRoute.GET("/:id", controller.GetUser)
+				adminRoute.GET("/:id/legal_entity", controller.GetUserLegalEntity)
 				adminRoute.POST("/", controller.CreateUser)
 				adminRoute.POST("/manage", controller.ManageUser)
 				adminRoute.PUT("/", controller.UpdateUser)

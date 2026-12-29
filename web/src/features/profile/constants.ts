@@ -29,3 +29,6 @@ export const NOTIFICATION_METHODS = [
   { value: 'bark' as const, label: 'Bark' },
   { value: 'gotify' as const, label: 'Gotify' },
 ] as const
+
+/** Matches model.LegalEntityConsentVersion on the server. */
+export const LEGAL_ENTITY_CONSENT_VERSION = '2026-12-29'

@@ -37,6 +37,8 @@ var auditContentTemplates = map[string]string{
 	"user.2fa_enable":           "Enabled two-factor authentication",
 	"user.2fa_disable_self":     "Disabled two-factor authentication",
 	"user.2fa_backup_codes":     "Regenerated two-factor backup codes",
+	"user.legal_entity_save":    "Saved company details",
+	"user.legal_entity_delete":  "Deleted company details",
 	"user.security_verify":      "Completed security verification",
 	"user.password_change":      "Account password change",
 	"user.binding_start":        "Account binding request",

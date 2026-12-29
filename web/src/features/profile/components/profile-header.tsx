@@ -38,9 +38,15 @@ import type { UserProfile } from '../types'
 interface ProfileHeaderProps {
   profile: UserProfile | null
   loading: boolean
+  /** Shown in place of the personal name for a company account. */
+  companyName?: string
 }
 
-export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
+export function ProfileHeader({
+  profile,
+  loading,
+  companyName,
+}: ProfileHeaderProps) {
   const { t } = useTranslation()
 
   if (loading) {
@@ -128,9 +134,9 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
           </Avatar>
 
           <div className='min-w-0 flex-1 space-y-1.5 sm:space-y-3'>
-            <div className='flex min-w-0 items-center gap-2'>
-              <h1 className='truncate text-xl font-semibold tracking-tight sm:text-2xl'>
-                {displayName}
+            <div className='flex min-w-0 flex-wrap items-center gap-2'>
+              <h1 className='min-w-0 text-xl font-semibold tracking-tight wrap-break-word sm:text-2xl'>
+                {companyName || displayName}
               </h1>
               <StatusBadge
                 label={roleLabel}
