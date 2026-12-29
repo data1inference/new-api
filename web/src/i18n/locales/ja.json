@@ -8015,6 +8015,8 @@
     "Saved company details": "会社情報を保存",
     "Deleted company details": "会社情報を削除",
     "The UNP must be 9 digits": "UNP は 9 桁の数字です",
+    "Check the UNP: the last digit does not match": "UNP を確認してください：末尾の検査数字が一致しません",
+    "This UNP is not in the tax register. Please check the number.": "この UNP は税務登録簿にありません。番号を確認してください。",
     "The postal code must be 6 digits": "郵便番号は 6 桁の数字です",
     "The IBAN must start with BY and have 28 characters": "IBAN は BY で始まる 28 文字です"
   }

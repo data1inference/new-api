@@ -262,9 +262,20 @@ export function LegalEntityCard(props: LegalEntityCardProps) {
         handleServerError(response, t('Failed to save company details'))
         return
       }
-      queryClient.setQueryData(selfLegalEntityQueryKey, response.data)
-      form.reset(formValues(response.data, props.accountEmail))
+      const { registry_warning: warning, ...saved } = response.data
+      queryClient.setQueryData(selfLegalEntityQueryKey, saved)
+      form.reset(formValues(saved, props.accountEmail))
       toast.success(t('Company details saved'))
+      if (warning === 'not_found') {
+        toast.warning(
+          t('This UNP is not in the tax register. Please check the number.')
+        )
+      }
+      if (warning === 'inactive') {
+        toast.warning(
+          t('The tax register does not list this taxpayer as active')
+        )
+      }
     } catch (error) {
       handleServerError(error, t('Failed to save company details'))
     }

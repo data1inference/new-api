@@ -63,6 +63,15 @@ function validIbanChecksum(iban: string): boolean {
   return remainder === 1
 }
 
+// The ninth digit of a UNP is the weighted sum of the other eight modulo 11.
+function validUnpChecksum(unp: string): boolean {
+  const sum = [29, 23, 19, 17, 13, 7, 5, 3].reduce(
+    (total, weight, index) => total + weight * Number(unp[index]),
+    0
+  )
+  return sum % 11 === Number(unp[8])
+}
+
 /** Drops what a field cannot contain while the customer types or pastes. */
 export function formatLegalField(
   field: CheckedField,
@@ -97,7 +106,10 @@ export function checkLegalField(
   switch (field) {
     case 'tax_id':
       if (belarus) {
-        return /^\d{9}$/.test(value) ? undefined : 'The UNP must be 9 digits'
+        if (!/^\d{9}$/.test(value)) return 'The UNP must be 9 digits'
+        return validUnpChecksum(value)
+          ? undefined
+          : 'Check the UNP: the last digit does not match'
       }
       return /^[0-9A-Z-]{5,20}$/i.test(value)
         ? undefined

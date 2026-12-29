@@ -59,7 +59,9 @@ export async function getUserLegalEntity(
 
 export async function saveLegalEntity(
   data: LegalEntity & { consent: boolean }
-): Promise<ApiResponse<LegalEntity>> {
+): Promise<
+  ApiResponse<LegalEntity & { registry_warning?: 'not_found' | 'inactive' }>
+> {
   const res = await api.put('/api/user/self/legal_entity', data)
   return res.data
 }

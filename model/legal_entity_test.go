@@ -31,6 +31,7 @@ func TestLegalEntityNormalize(t *testing.T) {
 		"no name":                   func(e *LegalEntity) { e.Name = "  " },
 		"control character":         func(e *LegalEntity) { e.Name = "A\nB" },
 		"short taxpayer number":     func(e *LegalEntity) { e.TaxId = "12345" },
+		"wrong UNP control digit":   func(e *LegalEntity) { e.TaxId = "100582334" },
 		"letters in Belarusian UNP": func(e *LegalEntity) { e.TaxId = "MA1234567" },
 		"phone with few digits":     func(e *LegalEntity) { e.Phone = "+375 (1)" },
 		"email without a domain":    func(e *LegalEntity) { e.Email = "info@company" },

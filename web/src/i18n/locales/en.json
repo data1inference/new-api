@@ -8015,6 +8015,8 @@
     "Saved company details": "Saved company details",
     "Deleted company details": "Deleted company details",
     "The UNP must be 9 digits": "The UNP must be 9 digits",
+    "Check the UNP: the last digit does not match": "Check the UNP: the last digit does not match",
+    "This UNP is not in the tax register. Please check the number.": "This UNP is not in the tax register. Please check the number.",
     "The postal code must be 6 digits": "The postal code must be 6 digits",
     "The IBAN must start with BY and have 28 characters": "The IBAN must start with BY and have 28 characters"
   }

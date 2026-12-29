@@ -116,6 +116,9 @@ func (e *LegalEntity) Normalize() error {
 	if !taxID.MatchString(e.TaxId) {
 		return common.NewMessage("Check the taxpayer number (UNP / INN)")
 	}
+	if belarus && !validUNPChecksum(e.TaxId) {
+		return common.NewMessage("Check the UNP: the last digit does not match")
+	}
 	if !account.MatchString(e.BankAccount) || (belarus && !validIBANChecksum(e.BankAccount)) {
 		return common.NewMessage("Check the bank account number")
 	}
@@ -145,6 +148,17 @@ func (e *LegalEntity) Normalize() error {
 		}
 	}
 	return nil
+}
+
+// validUNPChecksum verifies the ninth digit of a nine digit Belarusian UNP:
+// the weighted sum of the first eight digits modulo 11. A remainder of 10 is
+// never issued.
+func validUNPChecksum(unp string) bool {
+	sum := 0
+	for i, weight := range [8]int{29, 23, 19, 17, 13, 7, 5, 3} {
+		sum += int(unp[i]-'0') * weight
+	}
+	return sum%11 == int(unp[8]-'0')
 }
 
 // validIBANChecksum applies the ISO 13616 mod 97 check to an upper case IBAN.

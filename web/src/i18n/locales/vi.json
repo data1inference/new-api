@@ -8015,6 +8015,8 @@
     "Saved company details": "Đã lưu thông tin công ty (người dùng)",
     "Deleted company details": "Đã xóa thông tin công ty (người dùng)",
     "The UNP must be 9 digits": "UNP phải gồm 9 chữ số",
+    "Check the UNP: the last digit does not match": "Kiểm tra UNP: chữ số cuối không khớp",
+    "This UNP is not in the tax register. Please check the number.": "UNP này không có trong sổ đăng ký thuế. Vui lòng kiểm tra lại số.",
     "The postal code must be 6 digits": "Mã bưu chính phải gồm 6 chữ số",
     "The IBAN must start with BY and have 28 characters": "IBAN phải bắt đầu bằng BY và có 28 ký tự"
   }

@@ -8015,6 +8015,8 @@
     "Saved company details": "Сохранил реквизиты организации",
     "Deleted company details": "Удалил реквизиты организации",
     "The UNP must be 9 digits": "УНП должен состоять из 9 цифр",
+    "Check the UNP: the last digit does not match": "Проверьте УНП: не совпадает контрольная цифра",
+    "This UNP is not in the tax register. Please check the number.": "Этого УНП нет в реестре плательщиков. Проверьте номер.",
     "The postal code must be 6 digits": "Почтовый индекс должен состоять из 6 цифр",
     "The IBAN must start with BY and have 28 characters": "IBAN должен начинаться с BY и содержать 28 символов"
   }

@@ -24,7 +24,11 @@ import { api } from '@/lib/api'
 
 import { LegalEntityCard } from '../components/legal-entity-card'
 import type { LegalEntity } from '../legal-entity-api'
-import { findBelarusBank, splitRegistryAddress } from '../lib/legal-entity'
+import {
+  checkLegalField,
+  findBelarusBank,
+  splitRegistryAddress,
+} from '../lib/legal-entity'
 
 const address = {
   street: 'ул. Советская, 9',
@@ -135,6 +139,14 @@ describe('company details on the profile page', () => {
     await waitFor(() =>
       expect(screen.queryByLabelText('Organization name')).toBeNull()
     )
+  })
+
+  it('checks the control digit of a Belarusian UNP only', () => {
+    expect(checkLegalField('tax_id', '194067252', true)).toBeUndefined()
+    expect(checkLegalField('tax_id', '194067253', true)).toBe(
+      'Check the UNP: the last digit does not match'
+    )
+    expect(checkLegalField('tax_id', '194067253', false)).toBeUndefined()
   })
 
   it('reads the city from a register address and the bank from an IBAN', () => {

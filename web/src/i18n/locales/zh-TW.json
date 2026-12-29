@@ -8015,6 +8015,8 @@
     "Saved company details": "儲存了公司資料",
     "Deleted company details": "刪除了公司資料",
     "The UNP must be 9 digits": "UNP 必須為 9 位數字",
+    "Check the UNP: the last digit does not match": "請檢查 UNP：末位檢查碼不相符",
+    "This UNP is not in the tax register. Please check the number.": "稅籍登記冊中沒有此 UNP，請檢查號碼。",
     "The postal code must be 6 digits": "郵遞區號必須為 6 位數字",
     "The IBAN must start with BY and have 28 characters": "IBAN 必須以 BY 開頭且為 28 個字元"
   }
