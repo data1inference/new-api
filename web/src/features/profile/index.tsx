@@ -1,3 +1,5 @@
+import { useQuery } from '@tanstack/react-query'
+
 /*
 Copyright (C) 2023-2026 QuantumNous
 
@@ -26,15 +28,27 @@ import { useAuthStore } from '@/stores/auth-store'
 
 import { CheckinCalendarCard } from './components/checkin-calendar-card'
 import { LanguagePreferencesCard } from './components/language-preferences-card'
+import { LegalEntityCard } from './components/legal-entity-card'
 import { ProfileHeader } from './components/profile-header'
 import { ProfileSettingsCard } from './components/profile-settings-card'
 import { SidebarModulesCard } from './components/sidebar-modules-card'
 import { useProfile } from './hooks'
+import { getSelfLegalEntity, selfLegalEntityQueryKey } from './legal-entity-api'
 
 export function Profile() {
   const { profile, loading, refreshProfile } = useProfile()
   const { status } = useStatus()
   const permissions = useAuthStore((s) => s.auth.user?.permissions)
+
+  // null is an individual; undefined means not loaded, so nothing is offered.
+  const { data: legalEntity } = useQuery({
+    queryKey: selfLegalEntityQueryKey,
+    queryFn: async () => {
+      const response = await getSelfLegalEntity()
+      if (!response.success) throw new Error(response.message)
+      return response.data ?? null
+    },
+  })
 
   const checkinEnabled = status?.checkin_enabled === true
   const turnstileEnabled = !!(
@@ -51,8 +65,22 @@ export function Profile() {
       <div className='min-h-0 flex-1 overflow-auto px-3 py-3 sm:px-4 sm:py-6'>
         <CardStaggerContainer className='mx-auto flex w-full max-w-7xl flex-col gap-4 sm:gap-6'>
           <CardStaggerItem>
-            <ProfileHeader profile={profile} loading={loading} />
+            <ProfileHeader
+              profile={profile}
+              loading={loading}
+              companyName={legalEntity?.name}
+            />
           </CardStaggerItem>
+
+          {profile && legalEntity !== undefined && (
+            <CardStaggerItem>
+              <LegalEntityCard
+                key={profile.id}
+                entity={legalEntity}
+                accountEmail={profile.email ?? ''}
+              />
+            </CardStaggerItem>
+          )}
 
           <CardStaggerItem>
             <div className='grid gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.46fr)] xl:items-start'>

@@ -381,6 +381,7 @@ func migrateDB() error {
 		&UsageMonthlyTotal{},
 		&PriceChange{},
 		&PriceChangeNotice{},
+		&LegalEntity{},
 	)
 	if err != nil {
 		return err
