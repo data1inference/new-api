@@ -28,16 +28,19 @@ func TestLegalEntityNormalize(t *testing.T) {
 	assert.Empty(t, entity.PostalAddress, "a postal address equal to the legal one is not stored")
 
 	for name, spoil := range map[string]func(*LegalEntity){
-		"no name":                  func(e *LegalEntity) { e.Name = "  " },
-		"control character":        func(e *LegalEntity) { e.Name = "A\nB" },
-		"short taxpayer number":    func(e *LegalEntity) { e.TaxId = "12345" },
-		"unknown country":          func(e *LegalEntity) { e.LegalAddress.Country = "ZZ" },
-		"Belarusian postal code":   func(e *LegalEntity) { e.LegalAddress.PostalCode = "22003" },
-		"wrong IBAN control digit": func(e *LegalEntity) { e.BankAccount = "BY14NBRB3600900000002Z00AB00" },
-		"foreign BIC for Belarus":  func(e *LegalEntity) { e.BankBic = "DEUTDEFF" },
-		"separate postal address":  func(e *LegalEntity) { e.PostalAsLegal = false },
-		"bad phone":                func(e *LegalEntity) { e.Phone = "call me" },
-		"bad email":                func(e *LegalEntity) { e.Email = "Name <a@b.by>" },
+		"no name":                   func(e *LegalEntity) { e.Name = "  " },
+		"control character":         func(e *LegalEntity) { e.Name = "A\nB" },
+		"short taxpayer number":     func(e *LegalEntity) { e.TaxId = "12345" },
+		"letters in Belarusian UNP": func(e *LegalEntity) { e.TaxId = "MA1234567" },
+		"phone with few digits":     func(e *LegalEntity) { e.Phone = "+375 (1)" },
+		"email without a domain":    func(e *LegalEntity) { e.Email = "info@company" },
+		"unknown country":           func(e *LegalEntity) { e.LegalAddress.Country = "ZZ" },
+		"Belarusian postal code":    func(e *LegalEntity) { e.LegalAddress.PostalCode = "22003" },
+		"wrong IBAN control digit":  func(e *LegalEntity) { e.BankAccount = "BY14NBRB3600900000002Z00AB00" },
+		"foreign BIC for Belarus":   func(e *LegalEntity) { e.BankBic = "DEUTDEFF" },
+		"separate postal address":   func(e *LegalEntity) { e.PostalAsLegal = false },
+		"bad phone":                 func(e *LegalEntity) { e.Phone = "call me" },
+		"bad email":                 func(e *LegalEntity) { e.Email = "Name <a@b.by>" },
 	} {
 		entity := validBelarusEntity()
 		spoil(&entity)

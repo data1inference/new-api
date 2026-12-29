@@ -2997,7 +2997,7 @@
     "footer.columns.related.links.oneApi": "1つのAPI",
     "footer.columns.related.title": "関連プロジェクト",
     "footer.defaultCopyright": "すべての権利を留保します。",
-    "footer.new\u0061pi.projectAttributionSuffix": "すべての権利を留保します。プロジェクトコントリビューターにより設計・開発されています。",
+    "footer.newapi.projectAttributionSuffix": "すべての権利を留保します。プロジェクトコントリビューターにより設計・開発されています。",
     "For a stronger password": "より強いパスワードにするには",
     "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.": "高度なカスタムチャネルでは、プロトコル変換を行わない /v1/responses ルートにのみ適用されます。",
     "For channels added after May 10, 2025, no need to remove \".\" from model names during deployment": "2025 年 5 月 10 日以降に追加されたチャネルの場合、デプロイ時にモデル名から「.」を削除する必要はありません",
@@ -8013,6 +8013,9 @@
     "Check the phone number": "電話番号を確認してください",
     "Check the email address": "メールアドレスを確認してください",
     "Saved company details": "会社情報を保存",
-    "Deleted company details": "会社情報を削除"
+    "Deleted company details": "会社情報を削除",
+    "The UNP must be 9 digits": "UNP は 9 桁の数字です",
+    "The postal code must be 6 digits": "郵便番号は 6 桁の数字です",
+    "The IBAN must start with BY and have 28 characters": "IBAN は BY で始まる 28 文字です"
   }
 }

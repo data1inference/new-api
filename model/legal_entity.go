@@ -22,8 +22,9 @@ const LegalEntityConsentVersion = "2026-12-29"
 const legalEntityCountryBelarus = "BY"
 
 var (
-	// Organisations have nine digits; sole proprietors may start with letters.
-	belarusTaxIDPattern      = regexp.MustCompile(`^[0-9A-Z]{2}[0-9]{7}$`)
+	// Organisations and sole proprietors have nine digits. Numbers with letters
+	// belong to private individuals.
+	belarusTaxIDPattern      = regexp.MustCompile(`^[0-9]{9}$`)
 	foreignTaxIDPattern      = regexp.MustCompile(`^[0-9A-Z-]{5,20}$`)
 	belarusPostalCodePattern = regexp.MustCompile(`^[0-9]{6}$`)
 	foreignPostalCodePattern = regexp.MustCompile(`^[0-9A-Z][0-9A-Z -]{1,10}[0-9A-Z]$`)
@@ -126,13 +127,20 @@ func (e *LegalEntity) Normalize() error {
 	}
 
 	e.Phone = strings.TrimSpace(e.Phone)
-	if e.Phone != "" && !phonePattern.MatchString(e.Phone) {
+	digits := 0
+	for _, char := range e.Phone {
+		if unicode.IsDigit(char) {
+			digits++
+		}
+	}
+	if e.Phone != "" && (!phonePattern.MatchString(e.Phone) || digits < 7 || digits > 15) {
 		return common.NewMessage("Check the phone number")
 	}
 	e.Email = strings.TrimSpace(e.Email)
 	if e.Email != "" {
 		parsed, err := mail.ParseAddress(e.Email)
-		if err != nil || parsed.Address != e.Email || len(e.Email) > 254 {
+		domain := e.Email[strings.LastIndex(e.Email, "@")+1:]
+		if err != nil || parsed.Address != e.Email || len(e.Email) > 254 || !strings.Contains(domain, ".") {
 			return common.NewMessage("Check the email address")
 		}
 	}

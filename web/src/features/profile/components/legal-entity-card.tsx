@@ -53,7 +53,12 @@ import {
   selfLegalEntityQueryKey,
 } from '../legal-entity-api'
 import { COUNTRY_CODES } from '../lib/countries'
-import { findBelarusBank, splitRegistryAddress } from '../lib/legal-entity'
+import {
+  checkLegalField,
+  findBelarusBank,
+  formatLegalField,
+  splitRegistryAddress,
+} from '../lib/legal-entity'
 
 const REQUIRED = 'This field is required'
 // Field labels sit a step below the entered values in colour and size.
@@ -86,7 +91,30 @@ const legalEntitySchema = z
     const addresses = values.postal_same_as_legal
       ? (['legal_address'] as const)
       : (['legal_address', 'postal_address'] as const)
+    const belarus = values.legal_address.country === 'BY'
+    for (const field of [
+      'tax_id',
+      'bank_account',
+      'bank_bic',
+      'phone',
+      'email',
+    ] as const) {
+      const message = checkLegalField(field, values[field], belarus)
+      if (message) context.addIssue({ code: 'custom', path: [field], message })
+    }
     for (const address of addresses) {
+      const message = checkLegalField(
+        'postal_code',
+        values[address].postal_code,
+        values[address].country === 'BY'
+      )
+      if (message) {
+        context.addIssue({
+          code: 'custom',
+          path: [address, 'postal_code'],
+          message,
+        })
+      }
       for (const key of ['street', 'postal_code', 'city', 'country'] as const) {
         if (values[address][key].trim()) continue
         context.addIssue({
@@ -155,6 +183,8 @@ export function LegalEntityCard(props: LegalEntityCardProps) {
   const [lookingUp, setLookingUp] = useState(false)
   const form = useForm<LegalEntityForm>({
     resolver: zodResolver(legalEntitySchema),
+    // A mistake shows as soon as the customer leaves the field.
+    mode: 'onTouched',
     defaultValues: formValues(props.entity, props.accountEmail),
   })
   const postalSameAsLegal = useWatch({
@@ -165,6 +195,14 @@ export function LegalEntityCard(props: LegalEntityCardProps) {
     control: form.control,
     name: 'legal_address.country',
   })
+
+  const postalCountry = useWatch({
+    control: form.control,
+    name: 'postal_address.country',
+  })
+  const belarus = legalCountry === 'BY'
+  const belarusAddress = (prefix: 'legal_address' | 'postal_address') =>
+    (prefix === 'legal_address' ? legalCountry : postalCountry) === 'BY'
 
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const countries = useMemo(() => {
@@ -270,7 +308,8 @@ export function LegalEntityCard(props: LegalEntityCardProps) {
   const textField = (
     name: TextFieldName,
     label: string,
-    input?: React.ComponentProps<typeof Input>
+    input?: React.ComponentProps<typeof Input>,
+    format?: (value: string) => string
   ) => (
     <FormField
       control={form.control}
@@ -283,6 +322,7 @@ export function LegalEntityCard(props: LegalEntityCardProps) {
               {...field}
               {...input}
               onChange={(event) => {
+                if (format) event.target.value = format(event.target.value)
                 field.onChange(event)
                 input?.onChange?.(event)
               }}
@@ -300,10 +340,14 @@ export function LegalEntityCard(props: LegalEntityCardProps) {
   ) => (
     <>
       {textField(`${prefix}.street`, streetLabel, { maxLength: 255 })}
-      <div className='grid gap-3 sm:grid-cols-2'>
-        {textField(`${prefix}.postal_code`, t('Postal code'), {
-          maxLength: 12,
-        })}
+      <div className='grid items-start gap-3 sm:grid-cols-2'>
+        {textField(
+          `${prefix}.postal_code`,
+          t('Postal code'),
+          { inputMode: belarusAddress(prefix) ? 'numeric' : 'text' },
+          (value) =>
+            formatLegalField('postal_code', value, belarusAddress(prefix))
+        )}
         {textField(`${prefix}.city`, t('City'), { maxLength: 100 })}
       </div>
       <FormField
@@ -374,7 +418,16 @@ export function LegalEntityCard(props: LegalEntityCardProps) {
                         <FormControl>
                           <Input
                             {...field}
-                            maxLength={20}
+                            onChange={(event) =>
+                              field.onChange(
+                                formatLegalField(
+                                  'tax_id',
+                                  event.target.value,
+                                  belarus
+                                )
+                              )
+                            }
+                            inputMode={belarus ? 'numeric' : 'text'}
                             className='w-32 min-w-0 flex-1'
                           />
                         </FormControl>
@@ -395,11 +448,12 @@ export function LegalEntityCard(props: LegalEntityCardProps) {
                   )}
                 />
                 <h3 className='pt-2 text-sm font-semibold'>{t('Contacts')}</h3>
-                {textField('phone', t('Phone (optional)'), {
-                  type: 'tel',
-                  autoComplete: 'tel',
-                  maxLength: 32,
-                })}
+                {textField(
+                  'phone',
+                  t('Phone (optional)'),
+                  { type: 'tel', autoComplete: 'tel', maxLength: 32 },
+                  (value) => formatLegalField('phone', value, belarus)
+                )}
                 {textField('email', t('Email (optional)'), {
                   type: 'email',
                   maxLength: 254,
@@ -433,12 +487,22 @@ export function LegalEntityCard(props: LegalEntityCardProps) {
 
               <div className='space-y-3'>
                 <h3 className='text-sm font-semibold'>{t('Bank')}</h3>
-                {textField('bank_account', t('Bank account (IBAN)'), {
-                  maxLength: 42,
-                  onChange: (event) => suggestBank(event.target.value),
-                })}
+                {textField(
+                  'bank_account',
+                  t('Bank account (IBAN)'),
+                  {
+                    maxLength: 42,
+                    onChange: (event) => suggestBank(event.target.value),
+                  },
+                  (value) => formatLegalField('bank_account', value, belarus)
+                )}
                 {textField('bank_name', t('Bank name'), { maxLength: 255 })}
-                {textField('bank_bic', t('Bank BIC'), { maxLength: 11 })}
+                {textField(
+                  'bank_bic',
+                  t('Bank BIC'),
+                  { maxLength: 11 },
+                  (value) => formatLegalField('bank_bic', value, belarus)
+                )}
               </div>
             </div>
 

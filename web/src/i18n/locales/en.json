@@ -2997,7 +2997,7 @@
     "footer.columns.related.links.oneApi": "One API",
     "footer.columns.related.title": "Related Projects",
     "footer.defaultCopyright": "All rights reserved.",
-    "footer.new\u0061pi.projectAttributionSuffix": "All rights reserved. Designed and developed by the project contributors.",
+    "footer.newapi.projectAttributionSuffix": "All rights reserved. Designed and developed by the project contributors.",
     "For a stronger password": "For a stronger password",
     "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.": "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.",
     "For channels added after May 10, 2025, no need to remove \".\" from model names during deployment": "For channels added after May 10, 2025, no need to remove \".\" from model names during deployment",
@@ -8013,6 +8013,9 @@
     "Check the phone number": "Check the phone number",
     "Check the email address": "Check the email address",
     "Saved company details": "Saved company details",
-    "Deleted company details": "Deleted company details"
+    "Deleted company details": "Deleted company details",
+    "The UNP must be 9 digits": "The UNP must be 9 digits",
+    "The postal code must be 6 digits": "The postal code must be 6 digits",
+    "The IBAN must start with BY and have 28 characters": "The IBAN must start with BY and have 28 characters"
   }
 }

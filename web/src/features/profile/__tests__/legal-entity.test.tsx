@@ -80,6 +80,33 @@ describe('company details on the profile page', () => {
     expect(put).not.toHaveBeenCalled()
   })
 
+  it('cleans typed values and points out wrong ones', async () => {
+    renderCard(null)
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Company / sole proprietor' })
+    )
+    const type = (label: string, value: string) => {
+      const input = screen.getByLabelText(label)
+      fireEvent.change(input, { target: { value } })
+      fireEvent.blur(input)
+      return input
+    }
+    expect(type('Taxpayer number (UNP / INN)', 'ab 100-582')).toHaveValue(
+      '100582'
+    )
+    expect(type('Phone (optional)', 'tel +375 29')).toHaveValue(' +375 29')
+    type('Email (optional)', 'info@company')
+    type('Bank account (IBAN)', 'by14 nbrb 3600 9000 0000 2z00 ab00')
+    expect(
+      await screen.findByText('The UNP must be 9 digits')
+    ).toBeInTheDocument()
+    expect(screen.getByText('Check the phone number')).toBeInTheDocument()
+    expect(screen.getByText('Check the email address')).toBeInTheDocument()
+    expect(
+      screen.getByText('Check the bank account number')
+    ).toBeInTheDocument()
+  })
+
   it('asks for a postal address only when it differs from the legal one', async () => {
     renderCard(saved)
     expect(screen.queryByLabelText('Street (postal)')).toBeNull()

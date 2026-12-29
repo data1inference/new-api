@@ -20,7 +20,7 @@ import (
 var (
 	taxRegistryURL    = "https://grp.nalog.gov.by/api/grp-public/data"
 	taxRegistryClient = &http.Client{Timeout: 7 * time.Second}
-	registryIDPattern = regexp.MustCompile(`^[0-9A-Z]{2}[0-9]{7}$`)
+	registryIDPattern = regexp.MustCompile(`^[0-9]{9}$`)
 )
 
 const taxRegistryActiveState = "1"
