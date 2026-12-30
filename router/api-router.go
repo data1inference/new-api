@@ -108,6 +108,10 @@ func SetApiRouter(router *gin.Engine) {
 				selfRoute.PUT("/self/legal_entity", middleware.UserCriticalRateLimit("legal-entity"), controller.UpdateSelfLegalEntity)
 				selfRoute.DELETE("/self/legal_entity", middleware.UserCriticalRateLimit("legal-entity"), controller.DeleteSelfLegalEntity)
 				selfRoute.GET("/self/legal_entity/lookup", middleware.UserCriticalRateLimit("legal-entity-lookup"), controller.LookupTaxpayer)
+				selfRoute.GET("/self/invoices", controller.GetSelfInvoices)
+				selfRoute.POST("/self/invoices", middleware.UserCriticalRateLimit("invoice"), controller.CreateSelfInvoice)
+				selfRoute.GET("/self/invoices/:id/pdf", controller.GetSelfInvoicePDF)
+				selfRoute.DELETE("/self/invoices/:id", middleware.UserCriticalRateLimit("invoice"), controller.DeleteSelfInvoice)
 				accessTokenRoute := selfRoute.Group("/access_tokens")
 				accessTokenRoute.Use(middleware.DisableCache())
 				{
