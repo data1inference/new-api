@@ -8092,6 +8092,12 @@
     "Verify to complete the order": "Xác minh để hoàn tất đơn hàng",
     "Use Passkey or 2FA. Order {{order}} will be credited to the balance.": "Dùng Passkey hoặc 2FA. Đơn hàng {{order}} sẽ được cộng vào số dư.",
     "Verify to change the balance": "Xác minh để thay đổi số dư",
-    "Use Passkey or 2FA. {{change}}": "Dùng Passkey hoặc 2FA. {{change}}"
+    "Use Passkey or 2FA. {{change}}": "Dùng Passkey hoặc 2FA. {{change}}",
+    "User type": "Loại khách hàng",
+    "Business": "Doanh nghiệp",
+    "Private": "Cá nhân",
+    "Company": "Công ty",
+    "UNP": "UNP",
+    "Filter by user, email, company or UNP...": "Lọc theo người dùng, email, công ty hoặc UNP..."
   }
 }

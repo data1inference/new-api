@@ -17,7 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { ColumnDef } from '@tanstack/react-table'
-import { useMemo } from 'react'
+import { Minus, Plus } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ActivityTimeCell } from '@/components/activity-time-cell'
@@ -51,6 +52,7 @@ export function useUsersColumns(): ColumnDef<User>[] {
   const currencyConfig = useSystemConfigStore((state) => state.config.currency)
   const { meta: currency } = getCurrencyDisplay()
   const quotaUnit = currency.kind === 'tokens' ? t('Tokens') : currency.symbol
+  const [showInvites, setShowInvites] = useState(false)
   return useMemo<ColumnDef<User>[]>(
     () => [
       {
@@ -94,7 +96,7 @@ export function useUsersColumns(): ColumnDef<User>[] {
       },
       {
         accessorKey: 'username',
-        header: t('Username'),
+        header: t('User'),
         cell: ({ row }) => {
           const username = row.getValue('username') as string
           const displayName = row.original.display_name
@@ -139,6 +141,48 @@ export function useUsersColumns(): ColumnDef<User>[] {
         enableHiding: false,
         size: 220,
         meta: { mobileTitle: true },
+      },
+      {
+        id: 'customer_type',
+        header: t('User type'),
+        cell: ({ row }) => {
+          const type = row.original.customer_type
+          if (!type) {
+            return <span className='text-muted-foreground text-sm'>—</span>
+          }
+          return (
+            <span className='text-sm'>
+              {type === 'business' ? t('Business') : t('Private')}
+            </span>
+          )
+        },
+        enableSorting: false,
+        size: 110,
+        meta: { mobileOrder: 12 },
+      },
+      {
+        id: 'company',
+        header: t('Company'),
+        cell: ({ row }) => {
+          const { company, company_tax_id: taxId } = row.original
+          if (!company) {
+            return <span className='text-muted-foreground text-sm'>—</span>
+          }
+          return (
+            <div className='flex flex-col gap-1'>
+              <LongText className='max-w-[180px] text-sm'>{company}</LongText>
+              <span
+                data-table-text='secondary'
+                className='text-muted-foreground text-xs'
+              >
+                {t('UNP')} {taxId}
+              </span>
+            </div>
+          )
+        },
+        enableSorting: false,
+        size: 200,
+        meta: { mobileOrder: 14 },
       },
       {
         accessorKey: 'status',
@@ -204,7 +248,7 @@ export function useUsersColumns(): ColumnDef<User>[] {
       {
         id: 'quota',
         accessorKey: 'quota',
-        header: `${t('Available Balance')} (${quotaUnit})`,
+        header: `${t('Balance')} (${quotaUnit})`,
         cell: ({ row }) => {
           const user = row.original
           return <UserQuotaCell remaining={user.quota} used={user.used_quota} />
@@ -215,7 +259,7 @@ export function useUsersColumns(): ColumnDef<User>[] {
       },
       {
         accessorKey: 'group',
-        header: t('User Group'),
+        header: t('Group'),
         cell: ({ row }) => {
           const group = row.getValue('group') as string
           return (
@@ -256,8 +300,27 @@ export function useUsersColumns(): ColumnDef<User>[] {
       },
       {
         id: 'invite_info',
-        header: t('Invite Info'),
+        // Collapsed to a "+" until the administrator asks for it.
+        header: () => (
+          <button
+            type='button'
+            className='hover:text-foreground flex items-center gap-1'
+            aria-expanded={showInvites}
+            aria-label={t('Invite Info')}
+            title={t('Invite Info')}
+            onClick={() => setShowInvites((shown) => !shown)}
+          >
+            {showInvites ? (
+              <>
+                {t('Invite Info')} <Minus className='size-4' />
+              </>
+            ) : (
+              <Plus className='size-4' />
+            )}
+          </button>
+        ),
         cell: ({ row }) => {
+          if (!showInvites) return null
           const user = row.original
           const affCount = user.aff_count || 0
           const affHistoryQuota = user.aff_history_quota || 0
@@ -289,7 +352,7 @@ export function useUsersColumns(): ColumnDef<User>[] {
             </div>
           )
         },
-        size: 240,
+        size: showInvites ? 240 : 56,
         enableSorting: false,
         meta: { mobileHidden: true },
       },
@@ -317,6 +380,6 @@ export function useUsersColumns(): ColumnDef<User>[] {
     ],
     // formatQuota reads the currency configuration from the store.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, quotaUnit, currencyConfig]
+    [t, quotaUnit, currencyConfig, showInvites]
   )
 }

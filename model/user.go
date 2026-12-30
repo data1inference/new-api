@@ -116,6 +116,10 @@ type User struct {
 	// LegalHoldAt is when erasure was paused because of an official request, 0
 	// when it is not. Shown to the super administrator only.
 	LegalHoldAt int64 `json:"legal_hold_at,omitempty" gorm:"type:bigint;not null;default:0;column:legal_hold_at"`
+	// Filled only for the administrator's user list, see FillUserCustomers.
+	CustomerType string `json:"customer_type,omitempty" gorm:"-"`
+	Company      string `json:"company,omitempty" gorm:"-"`
+	CompanyTaxId string `json:"company_tax_id,omitempty" gorm:"-"`
 }
 
 func (user *User) ToBaseUser() *UserBase {
@@ -444,6 +448,12 @@ func SearchUsers(keyword string, group string, role *int, status *int, startIdx 
 	var total int64
 	var err error
 
+	// Read before the transaction: SQLite has a single connection.
+	companyUserIDs, err := userIDsByCompany(keyword)
+	if err != nil {
+		return nil, 0, err
+	}
+
 	// 开始事务
 	tx := DB.Begin()
 	if tx.Error != nil {
@@ -468,6 +478,11 @@ func SearchUsers(keyword string, group string, role *int, status *int, startIdx 
 		// 如果是数字，同时搜索ID和其他字段
 		likeCondition = "id = ? OR " + likeCondition
 		likeArgs = append([]any{keywordInt}, likeArgs...)
+	}
+
+	if len(companyUserIDs) > 0 {
+		likeCondition += " OR id IN ?"
+		likeArgs = append(likeArgs, companyUserIDs)
 	}
 
 	query = query.Where("("+likeCondition+")", likeArgs...)

@@ -360,6 +360,30 @@ func testInvoiceLifecycle(t *testing.T, dialect string, driver gorm.Dialector) {
 	assert.Contains(t, reports[0].Subject, "Клиенты перемещены в архив")
 	assert.Contains(t, reports[1].Subject, "Еженедельный отчёт")
 
+	// The administrator's user list shows the company and finds it by name or UNP.
+	find := func(keyword string) []*model.User {
+		users, _, err := model.SearchUsers(keyword, "", nil, nil, 0, 20)
+		require.NoError(t, err)
+		require.NoError(t, model.FillUserCustomers(users))
+		return users
+	}
+	for _, keyword := range []string{"ДЛИННОЕ назв", "100582333"} {
+		var owners []*model.User
+		for _, user := range find(keyword) {
+			if user.Id == owner {
+				owners = append(owners, user)
+			}
+		}
+		require.Len(t, owners, 1, keyword)
+		assert.Equal(t, model.CustomerTypeBusiness, owners[0].CustomerType)
+		assert.True(t, strings.HasPrefix(owners[0].Company, "Длинное название"), "without the legal form")
+		assert.Equal(t, "100582333", owners[0].CompanyTaxId)
+	}
+	people := find("private-person")
+	require.Len(t, people, 1)
+	assert.Equal(t, model.CustomerTypePrivate, people[0].CustomerType)
+	assert.Empty(t, people[0].Company)
+
 	// Accounting documents outlive the account.
 	_, err = model.HardDeleteUserById(owner)
 	require.NoError(t, err)

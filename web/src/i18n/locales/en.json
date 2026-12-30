@@ -8092,6 +8092,12 @@
     "Verify to complete the order": "Verify to complete the order",
     "Use Passkey or 2FA. Order {{order}} will be credited to the balance.": "Use Passkey or 2FA. Order {{order}} will be credited to the balance.",
     "Verify to change the balance": "Verify to change the balance",
-    "Use Passkey or 2FA. {{change}}": "Use Passkey or 2FA. {{change}}"
+    "Use Passkey or 2FA. {{change}}": "Use Passkey or 2FA. {{change}}",
+    "User type": "User type",
+    "Business": "Business",
+    "Private": "Private",
+    "Company": "Company",
+    "UNP": "UNP",
+    "Filter by user, email, company or UNP...": "Name, company or UNP..."
   }
 }
