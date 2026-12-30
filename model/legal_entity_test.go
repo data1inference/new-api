@@ -62,13 +62,18 @@ func TestLegalEntityStorageAndErasure(t *testing.T) {
 	entity := validBelarusEntity()
 	require.NoError(t, entity.Normalize())
 	entity.UserId = user.Id
-	require.NoError(t, SaveLegalEntity(&entity))
+	previous, err := SaveLegalEntity(&entity)
+	require.NoError(t, err)
+	assert.Nil(t, previous)
 
 	changed := validBelarusEntity()
 	require.NoError(t, changed.Normalize())
 	changed.UserId, changed.Name, changed.PostalAsLegal = user.Id, "ИП Иванов", false
 	changed.PostalAddress = changed.LegalAddress
-	require.NoError(t, SaveLegalEntity(&changed))
+	previous, err = SaveLegalEntity(&changed)
+	require.NoError(t, err)
+	require.NotNil(t, previous)
+	assert.Equal(t, entity.Name, previous.Name)
 
 	stored, err := GetLegalEntity(user.Id)
 	require.NoError(t, err)
@@ -87,5 +92,6 @@ func TestLegalEntityStorageAndErasure(t *testing.T) {
 	assert.Nil(t, stored)
 	orphan := validBelarusEntity()
 	orphan.UserId = user.Id
-	assert.Error(t, SaveLegalEntity(&orphan), "an erased account accepts no details")
+	_, err = SaveLegalEntity(&orphan)
+	assert.Error(t, err, "an erased account accepts no details")
 }

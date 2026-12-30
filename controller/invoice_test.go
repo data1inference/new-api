@@ -312,10 +312,21 @@ func testInvoiceLifecycle(t *testing.T, dialect string, driver gorm.Dialector) {
 	// Every event left one alert for the sales mailbox; repeating it adds none.
 	newcomer := model.User{Username: "newcomer<b>", Password: "password123", Role: common.RoleCommonUser}
 	require.NoError(t, newcomer.Insert(0))
-	details := model.LegalEntity{UserId: newcomer.Id, Name: "ООО «Новая»", TaxId: "100582333"}
-	require.NoError(t, model.SaveLegalEntity(&details))
-	details.Id = 0
-	require.NoError(t, model.SaveLegalEntity(&details))
+	register := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"row":{"vnaimp":"A","ckodsost":"2"}}`))
+	}))
+	defer register.Close()
+	originalRegister := taxRegistryURL
+	taxRegistryURL = register.URL
+	defer func() { taxRegistryURL = originalRegister }()
+	save := func(name, phone string) {
+		require.True(t, succeeded(call(UpdateSelfLegalEntity, newcomer.Id, 0, `{"consent":true,"name":"`+name+`","tax_id":"100582333",
+			"legal_address":{"street":"ул. Советская, 9","postal_code":"220030","city":"Минск","country":"BY"},"postal_same_as_legal":true,
+			"bank_account":"BY13NBRB3600900000002Z00AB00","bank_name":"Банк","bank_bic":"NBRBBY2X","phone":"`+phone+`","email":"a@example.by"}`)))
+	}
+	save("Старая", "+375 17 200-00-00")
+	save("Новая", "+375 17 200-00-00")
+	save("Новая", "+375 17 200-00-01") // Neither the name nor the UNP changed.
 	require.NoError(t, model.ManualCompleteTopUp("p-2", ""))
 	require.NoError(t, model.ManualCompleteTopUp("p-2", ""))
 	var alerts []model.SalesAlert
@@ -328,7 +339,14 @@ func testInvoiceLifecycle(t *testing.T, dialect string, driver gorm.Dialector) {
 		assert.NotContains(t, alert.Body, "<b>", "names are escaped")
 	}
 	assert.Equal(t, map[string]int{"New invoice created": 6, "Payment confirmed": 2, "New customer registered": 1,
-		"New business customer registered": 1, "Order completed": 1}, events)
+		"New business customer registered": 1, "Business customer details changed": 1, "Order completed": 1}, events)
+	for _, alert := range alerts {
+		if strings.HasPrefix(alert.Subject, "Business customer details changed") {
+			assert.Contains(t, alert.Subject, "Новая, 100582333")
+			assert.Contains(t, alert.Body, "Previous company: Старая")
+			assert.Contains(t, alert.Body, "Tax register: this UNP is not active")
+		}
+	}
 	assert.Contains(t, alerts[0].Subject, "100582333, 50.50 BYN")
 
 	// Accounting documents outlive the account.
