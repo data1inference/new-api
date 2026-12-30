@@ -122,3 +122,32 @@ it('lists the newest first and asks the server to sort by another column', async
     })
   )
 })
+
+it('shows acts on their own tab, without the invoice form', async () => {
+  respond({ name: 'Company' })
+  const user = userEvent.setup()
+  await screen.findByLabelText('Amount, BYN')
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        total: 1,
+        items: [
+          {
+            id: 1,
+            number: 'А-2027-0001',
+            period: '2027-01',
+            amount_kopecks: 4000,
+            issued_at: 1801634400,
+          },
+        ],
+      },
+    },
+  })
+
+  await user.click(screen.getByRole('tab', { name: 'Acts' }))
+
+  expect(await screen.findByText('А-2027-0001')).toBeVisible()
+  expect(screen.getByText('January 2027')).toBeVisible()
+  expect(screen.queryByLabelText('Amount, BYN')).not.toBeInTheDocument()
+})

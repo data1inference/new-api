@@ -8098,6 +8098,15 @@
     "Private": "Private",
     "Company": "Company",
     "UNP": "UNP",
-    "Filter by user, email, company or UNP...": "Name, company or UNP..."
+    "Filter by user, email, company or UNP...": "Name, company or UNP...",
+    "Documents for companies": "Documents for companies",
+    "Acts": "Acts",
+    "Act number": "Act number",
+    "No acts yet": "No acts yet",
+    "Failed to open the act": "Failed to open the act",
+    "Act preview": "Act preview",
+    "Search by name, tax ID or act number": "Search by name, tax ID or act number",
+    "Act not found": "Act not found",
+    "Invoices tab": "Invoices"
   }
 }

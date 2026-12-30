@@ -20,8 +20,6 @@ import (
 	"github.com/QuantumNous/new-api/service"
 
 	"github.com/gin-gonic/gin"
-	"golang.org/x/text/language"
-	"golang.org/x/text/language/display"
 )
 
 // Rubles with up to two decimals, written with a dot or a comma.
@@ -64,19 +62,9 @@ func CreateSelfInvoice(c *gin.Context) {
 
 // renderInvoice writes the customer's saved details into the document.
 func renderInvoice(invoice *model.Invoice, entity *model.LegalEntity) ([]byte, error) {
-	address := func(a model.LegalEntityAddress) string {
-		country := "Республика Беларусь"
-		if a.Country != "BY" {
-			country = a.Country
-			if region, err := language.ParseRegion(a.Country); err == nil {
-				country = display.Regions(language.Russian).Name(region)
-			}
-		}
-		return strings.Join([]string{country, a.PostalCode, a.City, a.Street}, ", ")
-	}
-	details := []string{"УНП " + entity.TaxId, address(entity.LegalAddress)}
+	details := []string{"УНП " + entity.TaxId, service.RussianAddress(entity.LegalAddress)}
 	if !entity.PostalAsLegal {
-		details = append(details, "Почтовый адрес: "+address(entity.PostalAddress))
+		details = append(details, "Почтовый адрес: "+service.RussianAddress(entity.PostalAddress))
 	}
 	// Contacts follow the address, apart from the bank details.
 	contacts := slices.DeleteFunc([]string{entity.Email, entity.Phone}, func(value string) bool { return value == "" })
