@@ -39,6 +39,7 @@ export type SecurityProofScope =
   | 'account.password.set'
   | 'account.password.change'
   | 'account.delete'
+  | 'invoice.payment.confirm'
   | 'admin.user.create'
   | 'admin.user.update'
   | 'admin.user.delete'
@@ -58,6 +59,15 @@ export type AdminUserManageAction =
 
 export type VerificationOperation =
   | { scope: 'channel.key.read'; context: { channel_id: number } }
+  | {
+      scope: 'invoice.payment.confirm'
+      context: {
+        invoice_id: number
+        amount_kopecks: number
+        payment_order: string
+        payment_date: string
+      }
+    }
   | {
       scope: 'account.binding.bind'
       context: { provider: string; email?: string; code?: string }
@@ -98,6 +108,7 @@ export type VerificationOperation =
       scope: Exclude<
         SecurityProofScope,
         | 'channel.key.read'
+        | 'invoice.payment.confirm'
         | 'account.binding.bind'
         | 'account.binding.unbind'
         | 'access_token.generate'

@@ -224,6 +224,7 @@ export interface AffiliateTransferRequest {
  * User wallet data
  */
 export interface UserWalletData {
+  role?: number
   /** User ID */
   id: number
   /** Username */

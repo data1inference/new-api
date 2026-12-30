@@ -73,6 +73,10 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"PUT /api/user/self/legal_entity":              accessTokenScopeRule("profile:write"),
 	"DELETE /api/user/self/legal_entity":           accessTokenScopeRule("profile:write"),
 	"GET /api/user/self/legal_entity/lookup":       accessTokenScopeRule("profile:read"),
+	"GET /api/user/self/invoices":                  accessTokenSessionRule,
+	"POST /api/user/self/invoices":                 accessTokenSessionRule,
+	"GET /api/user/self/invoices/:id/pdf":          accessTokenSessionRule,
+	"DELETE /api/user/self/invoices/:id":           accessTokenSessionRule,
 	"GET /api/user/price_change":                   accessTokenScopeRule("profile:read"),
 	"POST /api/user/price_change/:id/dismiss":      accessTokenSessionRule,
 	"GET /api/user/access_tokens":                  accessTokenSessionRule,
@@ -154,6 +158,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 
 	// router/api-router.go: /api/price_rate. Prices change only from a signed-in
 	// session, never with an access token.
+	"GET /api/invoice":                         accessTokenSessionRule,
+	"POST /api/invoice/:id/payment":            accessTokenSessionRule,
 	"GET /api/price_rate":                      accessTokenScopeRule("option:read"),
 	"PUT /api/price_rate":                      accessTokenSessionRule,
 	"POST /api/price_rate/check":               accessTokenSessionRule,

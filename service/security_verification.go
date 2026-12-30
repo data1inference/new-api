@@ -36,6 +36,8 @@ const (
 	VerificationScopePasswordSet         = "account.password.set"
 	VerificationScopePasswordChange      = "account.password.change"
 	VerificationScopeAccountDelete       = "account.delete"
+	// Binds the invoice and the bank payment being credited.
+	VerificationScopeInvoicePaymentConfirm = "invoice.payment.confirm"
 	// Administrative step-up scopes bind the managed user into the proof so a
 	// proof issued for one account cannot be replayed against another.
 	VerificationScopeAdminUserCreate       = "admin.user.create"
@@ -70,6 +72,13 @@ type VerificationOperation struct {
 
 type ChannelKeyReadContext struct {
 	ChannelID int `json:"channel_id"`
+}
+
+type InvoicePaymentContext struct {
+	InvoiceID     int    `json:"invoice_id"`
+	AmountKopecks int64  `json:"amount_kopecks"`
+	PaymentOrder  string `json:"payment_order"`
+	PaymentDate   string `json:"payment_date"`
 }
 
 type AccountBindingContext struct {
@@ -166,6 +175,13 @@ func BindVerificationOperation(operation VerificationOperation) (VerificationBin
 	case VerificationScopeChannelKeyRead:
 		var context ChannelKeyReadContext
 		if len(fields) != 1 || common.Unmarshal(fields["channel_id"], &context.ChannelID) != nil || context.ChannelID <= 0 {
+			return VerificationBinding{}, ErrVerificationContextInvalid
+		}
+		normalized = context
+	case VerificationScopeInvoicePaymentConfirm:
+		var context InvoicePaymentContext
+		if len(fields) != 4 || common.Unmarshal(operation.Context, &context) != nil || context.InvoiceID <= 0 ||
+			context.AmountKopecks <= 0 || context.PaymentOrder == "" || context.PaymentDate == "" {
 			return VerificationBinding{}, ErrVerificationContextInvalid
 		}
 		normalized = context
@@ -319,7 +335,7 @@ func securityVerificationPolicy(scope string, state model.UserVerificationState)
 		methods = append(methods, VerificationMethodPasskey)
 	}
 	switch scope {
-	case VerificationScopeChannelKeyRead, VerificationScopePasskeyDelete, VerificationScopeLogin:
+	case VerificationScopeChannelKeyRead, VerificationScopeInvoicePaymentConfirm, VerificationScopePasskeyDelete, VerificationScopeLogin:
 	case VerificationScopeTwoFADisable, VerificationScopeTwoFABackupCodes:
 		if !state.HasTwoFA {
 			return nil, model.ErrTwoFANotEnabled
@@ -375,7 +391,7 @@ func GetVerificationRequirements(identity AuthIdentity, scope string) (*Verifica
 	if state.Status != common.UserStatusEnabled || state.AuthVersion != identity.UserAuthVersion {
 		return nil, ErrAuthTokenInvalid
 	}
-	if scope == VerificationScopeChannelKeyRead && state.Role != common.RoleRootUser {
+	if (scope == VerificationScopeChannelKeyRead || scope == VerificationScopeInvoicePaymentConfirm) && state.Role != common.RoleRootUser {
 		return nil, ErrVerificationForbidden
 	}
 	if strings.HasPrefix(scope, verificationScopeAdminUserPrefix) && state.Role < common.RoleAdminUser {
