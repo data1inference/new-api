@@ -998,6 +998,7 @@ func (user *User) delete(identity *AuthSessionIdentity) (int64, error) {
 	}); err != nil {
 		return 0, err
 	}
+	alertCustomerDeleted(user.Id)
 	if err := publishCommittedUserAuthVersion(user.Id, nextAuthVersion); err != nil {
 		return revokedAccessTokens, err
 	}

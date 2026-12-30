@@ -44,7 +44,7 @@ func TestSalesAlertSender(t *testing.T) {
 	subjects = nil
 	queue(12)
 	sender.run(now.Add(4 * time.Minute))
-	assert.Equal(t, []string{"Sales alerts: 12 events"}, subjects)
+	assert.Equal(t, []string{"Уведомления отдела продаж: 12"}, subjects)
 
 	// No more than the hourly number of messages; the rest wait.
 	subjects = nil

@@ -81,7 +81,7 @@ func testInvoiceLifecycle(t *testing.T, dialect string, driver gorm.Dialector) {
 		common.SetMainDatabaseType(previousType)
 		require.NoError(t, sqlDB.Close())
 	})
-	tables := []any{&model.User{}, &model.LegalEntity{}, &model.Invoice{}, &model.InvoiceCounter{}, &model.SalesAlert{}, &model.AuditLog{},
+	tables := []any{&model.User{}, &model.LegalEntity{}, &model.Invoice{}, &model.InvoiceCounter{}, &model.SalesAlert{}, &model.SalesReportState{}, &model.SalesArchivedCustomer{}, &model.AuditLog{},
 		&model.UserAccessToken{}, &model.TwoFABackupCode{}, &model.TwoFA{}, &model.UserSession{}, &model.AuthFlow{},
 		&model.PasskeyCredential{}, &model.Token{}, &model.ExternalIdentityClaim{}, &model.UserOAuthBinding{}, &model.PriceChangeNotice{}, &model.TopUp{}, &model.Log{}}
 	require.NoError(t, db.Migrator().DropTable(tables...))
@@ -335,19 +335,30 @@ func testInvoiceLifecycle(t *testing.T, dialect string, driver gorm.Dialector) {
 	for _, alert := range alerts {
 		event, _, _ := strings.Cut(alert.Subject, ":")
 		events[event]++
-		assert.Contains(t, alert.Body, "User ID: ")
+		assert.Contains(t, alert.Body, "ID пользователя: ")
 		assert.NotContains(t, alert.Body, "<b>", "names are escaped")
 	}
-	assert.Equal(t, map[string]int{"New invoice created": 6, "Payment confirmed": 2, "New customer registered": 1,
-		"New business customer registered": 1, "Business customer details changed": 1, "Order completed": 1}, events)
+	assert.Equal(t, map[string]int{"Выставлен счёт": 6, "Оплата по счёту подтверждена": 2, "Новый клиент": 1,
+		"Новый бизнес-клиент": 1, "Изменены реквизиты бизнес-клиента": 1, "Заказ завершён вручную": 1}, events)
 	for _, alert := range alerts {
-		if strings.HasPrefix(alert.Subject, "Business customer details changed") {
-			assert.Contains(t, alert.Subject, "Новая, 100582333")
-			assert.Contains(t, alert.Body, "Previous company: Старая")
-			assert.Contains(t, alert.Body, "Tax register: this UNP is not active")
+		if strings.HasPrefix(alert.Subject, "Изменены реквизиты") {
+			assert.Contains(t, alert.Subject, "Новая, УНП 100582333")
+			assert.Contains(t, alert.Body, "Прежнее название: Старая")
+			assert.Contains(t, alert.Body, "этот УНП не является действующим")
 		}
 	}
-	assert.Contains(t, alerts[0].Subject, "100582333, 50.50 BYN")
+	assert.Contains(t, alerts[0].Subject, "100582333, 50,50 BYN")
+
+	// The reports run on every database: the first run only takes note, the
+	// next one makes the archive summary and the weekly report.
+	require.NoError(t, db.Where("1 = 1").Delete(&model.SalesAlert{}).Error)
+	model.RunSalesReports(time.Now())
+	model.RunSalesReports(time.Now().AddDate(0, 0, 60))
+	var reports []model.SalesAlert
+	require.NoError(t, db.Order("id").Find(&reports).Error)
+	require.Len(t, reports, 2)
+	assert.Contains(t, reports[0].Subject, "Клиенты перемещены в архив")
+	assert.Contains(t, reports[1].Subject, "Еженедельный отчёт")
 
 	// Accounting documents outlive the account.
 	_, err = model.HardDeleteUserById(owner)

@@ -3,11 +3,14 @@ package model
 import (
 	"fmt"
 	"html"
+	"math"
 	"os"
 	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+
+	"gorm.io/gorm"
 )
 
 // SalesAlert is an email to the sales mailbox that waits to be sent. It is
@@ -45,13 +48,21 @@ func queueSalesAlert(subject string, lines ...[2]string) {
 	}
 	now := time.Now()
 	var body strings.Builder
-	for _, line := range append([][2]string{{"Date", now.In(InvoiceLocation).Format("02.01.2006 15:04") + " (Minsk)"}}, lines...) {
+	for _, line := range append([][2]string{salesAlertDate(now)}, lines...) {
 		fmt.Fprintf(&body, "%s: %s<br>\n", line[0], html.EscapeString(line[1]))
 	}
-	alert := SalesAlert{Subject: subject, Body: body.String(), CreatedAt: now.Unix()}
-	if err := DB.Create(&alert).Error; err != nil {
+	if err := storeSalesAlert(DB, now, subject, body.String()); err != nil {
 		common.SysError("failed to store a sales alert: " + err.Error())
 	}
+}
+
+func salesAlertDate(now time.Time) [2]string {
+	return [2]string{"Дата", now.In(InvoiceLocation).Format("02.01.2006 15:04") + " (Минск)"}
+}
+
+// storeSalesAlert puts an HTML message in the queue.
+func storeSalesAlert(tx *gorm.DB, now time.Time, subject, body string) error {
+	return tx.Create(&SalesAlert{Subject: subject, Body: body, CreatedAt: now.Unix()}).Error
 }
 
 // alertUser returns the lines that identify the account of an alert.
@@ -60,25 +71,25 @@ func alertUser(userID int) (name string, lines [][2]string) {
 	if err := DB.Unscoped().Select("id", "username").First(&user, userID).Error; err != nil {
 		common.SysError("failed to read the user of a sales alert: " + err.Error())
 	}
-	return user.Username, [][2]string{{"User name", user.Username}, {"User ID", fmt.Sprint(userID)}}
+	return user.Username, [][2]string{{"Имя пользователя", user.Username}, {"ID пользователя", fmt.Sprint(userID)}}
 }
 
 func bynAmount(kopecks int64) string {
-	return fmt.Sprintf("%d.%02d BYN", kopecks/100, kopecks%100)
+	return fmt.Sprintf("%d,%02d BYN", kopecks/100, kopecks%100)
 }
 
 func alertNewCustomer(user *User) {
 	if user.Role != common.RoleCommonUser {
 		return
 	}
-	queueSalesAlert("New customer registered: "+user.Username,
-		[2]string{"User name", user.Username}, [2]string{"User ID", fmt.Sprint(user.Id)})
+	queueSalesAlert("Новый клиент: "+user.Username,
+		[2]string{"Имя пользователя", user.Username}, [2]string{"ID пользователя", fmt.Sprint(user.Id)})
 }
 
 // registryNotes puts a warning of the tax register into words for sales.
 var registryNotes = map[string]string{
-	"inactive":  "this UNP is not active",
-	"not_found": "this UNP was not found",
+	"inactive":  "этот УНП не является действующим",
+	"not_found": "этот УНП не найден",
 }
 
 // AlertLegalEntitySaved reports a new business customer, or a change of the
@@ -88,25 +99,25 @@ func AlertLegalEntitySaved(previous, entity *LegalEntity, registryWarning string
 	if previous != nil && previous.Name == entity.Name && previous.TaxId == entity.TaxId {
 		return
 	}
-	event := "New business customer registered"
+	event := "Новый бизнес-клиент"
 	_, lines := alertUser(entity.UserId)
-	lines = append(lines, [2]string{"Company", entity.Name}, [2]string{"UNP", entity.TaxId})
+	lines = append(lines, [2]string{"Компания", entity.Name}, [2]string{"УНП", entity.TaxId})
 	if previous != nil {
-		event = "Business customer details changed"
-		lines = append(lines, [2]string{"Previous company", previous.Name}, [2]string{"Previous UNP", previous.TaxId})
+		event = "Изменены реквизиты бизнес-клиента"
+		lines = append(lines, [2]string{"Прежнее название", previous.Name}, [2]string{"Прежний УНП", previous.TaxId})
 	}
 	if note := registryNotes[registryWarning]; note != "" {
-		lines = append(lines, [2]string{"Tax register", note})
+		lines = append(lines, [2]string{"Реестр плательщиков", note})
 	}
-	queueSalesAlert(fmt.Sprintf("%s: %s, %s", event, entity.Name, entity.TaxId), lines...)
+	queueSalesAlert(fmt.Sprintf("%s: %s, УНП %s", event, entity.Name, entity.TaxId), lines...)
 }
 
 func alertNewInvoice(invoice *Invoice) {
 	_, lines := alertUser(invoice.UserId)
 	amount := bynAmount(invoice.AmountKopecks)
-	queueSalesAlert(fmt.Sprintf("New invoice created: %s, %s, %s", invoice.CustomerName, invoice.CustomerTaxId, amount),
-		append(lines, [2]string{"Company", invoice.CustomerName}, [2]string{"UNP", invoice.CustomerTaxId},
-			[2]string{"Invoice", invoice.Number}, [2]string{"Amount", amount})...)
+	queueSalesAlert(fmt.Sprintf("Выставлен счёт: %s, УНП %s, %s", invoice.CustomerName, invoice.CustomerTaxId, amount),
+		append(lines, [2]string{"Компания", invoice.CustomerName}, [2]string{"УНП", invoice.CustomerTaxId},
+			[2]string{"Номер счёта", invoice.Number}, [2]string{"Сумма", amount})...)
 }
 
 func alertInvoicePaid(invoice *Invoice, payment InvoicePayment) {
@@ -118,15 +129,19 @@ func alertInvoicePaid(invoice *Invoice, payment InvoicePayment) {
 	}
 	_, lines := alertUser(stored.UserId)
 	amount := bynAmount(payment.Kopecks)
-	queueSalesAlert(fmt.Sprintf("Payment confirmed: %s, %s", stored.CustomerName, amount),
-		append(lines, [2]string{"Company", stored.CustomerName}, [2]string{"UNP", stored.CustomerTaxId},
-			[2]string{"Invoice", stored.Number}, [2]string{"Amount received", amount},
-			[2]string{"Payment order", payment.Order}, [2]string{"Payment date", payment.Date})...)
+	paidOn := payment.Date
+	if date, err := time.Parse(time.DateOnly, payment.Date); err == nil {
+		paidOn = date.Format("02.01.2006")
+	}
+	queueSalesAlert(fmt.Sprintf("Оплата по счёту подтверждена: %s, %s", stored.CustomerName, amount),
+		append(lines, [2]string{"Компания", stored.CustomerName}, [2]string{"УНП", stored.CustomerTaxId},
+			[2]string{"Номер счёта", stored.Number}, [2]string{"Поступило", amount},
+			[2]string{"Платёжное поручение", payment.Order}, [2]string{"Дата платежа", paidOn})...)
 }
 
 func alertOrderCompleted(userID, quota int) {
 	name, lines := alertUser(userID)
-	amount := fmt.Sprintf("%.2f BYN", float64(quota)/common.QuotaPerUnit)
-	queueSalesAlert(fmt.Sprintf("Order completed: %s, %s", name, amount),
-		append(lines, [2]string{"Amount added", amount})...)
+	amount := bynAmount(int64(math.Round(float64(quota) / common.QuotaPerUnit * 100)))
+	queueSalesAlert(fmt.Sprintf("Заказ завершён вручную: %s, %s", name, amount),
+		append(lines, [2]string{"Зачислено", amount})...)
 }
