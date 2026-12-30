@@ -44,9 +44,17 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  SecureVerificationDialog,
+  useSecureVerification,
+} from '@/features/auth/secure-verification'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { formatCurrencyFromUSD } from '@/lib/currency'
 import { formatNumber } from '@/lib/format'
+import { handleServerError } from '@/lib/handle-server-error'
+import { ROLE } from '@/lib/roles'
+import { AuthOperationError } from '@/lib/secure-verification'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { useBillingHistory } from '../../hooks/use-billing-history'
 import {
@@ -81,16 +89,36 @@ export function BillingHistoryDialog({
   } = useBillingHistory()
 
   const [confirmTradeNo, setConfirmTradeNo] = useState<string | null>(null)
+  const verification = useSecureVerification()
+  // Only the main administrator may credit a balance by hand.
+  const canComplete = useAuthStore(
+    (state) => state.auth.user?.role === ROLE.SUPER_ADMIN
+  )
   const { copyToClipboard, copiedText } = useCopyToClipboard({ notify: false })
 
   const totalPages = Math.ceil(total / pageSize)
 
   const handleConfirmComplete = async () => {
-    if (confirmTradeNo) {
-      const success = await handleCompleteOrder(confirmTradeNo)
-      if (success) {
-        setConfirmTradeNo(null)
-      }
+    if (!confirmTradeNo) return
+    const tradeNo = confirmTradeNo
+    // One dialog at a time: this one closes before the verification opens.
+    setConfirmTradeNo(null)
+    try {
+      const proof = await verification.requestVerification({
+        scope: 'topup.order.complete',
+        context: { trade_no: tradeNo },
+        title: t('Verify to complete the order'),
+        description: t(
+          'Use Passkey or 2FA. Order {{order}} will be credited to the balance.',
+          { order: tradeNo }
+        ),
+      })
+      if (proof) await handleCompleteOrder(tradeNo, proof.proof_token)
+    } catch (error) {
+      handleServerError(
+        AuthOperationError.from(error),
+        t('Failed to complete order')
+      )
     }
   }
 
@@ -266,7 +294,7 @@ export function BillingHistoryDialog({
                       </div>
 
                       {/* Admin Actions */}
-                      {isAdmin && record.status === 'pending' && (
+                      {canComplete && record.status === 'pending' && (
                         <div className='mt-4 flex justify-end'>
                           <Button
                             size='sm'
@@ -349,6 +377,7 @@ export function BillingHistoryDialog({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <SecureVerificationDialog {...verification.dialogProps} />
     </>
   )
 }

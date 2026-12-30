@@ -163,12 +163,14 @@ func SetApiRouter(router *gin.Engine) {
 				selfRoute.DELETE("/oauth/bindings/:provider_id", controller.UnbindCustomOAuth)
 			}
 
+			// Crediting a balance by hand is for the main administrator only.
+			userRoute.POST("/topup/complete", middleware.RootAuth(), controller.AdminCompleteTopUp)
+
 			adminRoute := userRoute.Group("/")
 			adminRoute.Use(middleware.AdminAuth())
 			{
 				adminRoute.GET("/", controller.GetAllUsers)
 				adminRoute.GET("/topup", controller.GetAllTopUps)
-				adminRoute.POST("/topup/complete", controller.AdminCompleteTopUp)
 				adminRoute.GET("/search", controller.SearchUsers)
 				adminRoute.GET("/:id/oauth/bindings", controller.GetUserOAuthBindingsByAdmin)
 				adminRoute.DELETE("/:id/oauth/bindings/:provider_id", controller.UnbindCustomOAuthByAdmin)
@@ -358,6 +360,8 @@ func SetApiRouter(router *gin.Engine) {
 		invoiceRoute.Use(middleware.DisableCache(), middleware.RootAuth())
 		{
 			invoiceRoute.GET("", controller.GetAllInvoices)
+			invoiceRoute.GET("/private", controller.GetPrivatePayments)
+			invoiceRoute.GET("/export", controller.ExportCustomerRecords)
 			invoiceRoute.POST("/:id/payment", controller.ConfirmInvoicePayment)
 		}
 

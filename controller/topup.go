@@ -13,6 +13,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
+	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
@@ -618,6 +619,17 @@ func AdminCompleteTopUp(c *gin.Context) {
 		return
 	}
 
+	// Crediting a balance by hand moves money, so it needs a fresh proof.
+	payload, err := common.Marshal(service.TopUpCompleteContext{TradeNo: req.TradeNo})
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	authorization := middleware.RequireSecurityProof(c, service.VerificationOperation{Scope: service.VerificationScopeTopUpComplete, Context: payload})
+	if authorization == nil {
+		return
+	}
+
 	// 订单级互斥，防止并发补单
 	LockOrder(req.TradeNo)
 	defer UnlockOrder(req.TradeNo)
@@ -626,5 +638,6 @@ func AdminCompleteTopUp(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordManageAudit(c, "topup.complete", map[string]any{"trade_no": req.TradeNo, "verification_method": authorization.Method})
 	common.ApiSuccess(c, nil)
 }

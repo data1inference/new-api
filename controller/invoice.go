@@ -16,6 +16,7 @@ import (
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/invoicepdf"
+	"github.com/QuantumNous/new-api/pkg/xlsx"
 	"github.com/QuantumNous/new-api/service"
 
 	"github.com/gin-gonic/gin"
@@ -136,16 +137,89 @@ func DeleteSelfInvoice(c *gin.Context) {
 	common.ApiSuccess(c, nil)
 }
 
+// GetAllInvoices lists one tab of the business customers' invoices.
 func GetAllInvoices(c *gin.Context) {
 	pageInfo := common.GetPageQuery(c)
-	invoices, total, err := model.ListAllInvoices(strings.TrimSpace(c.Query("number")), pageInfo)
+	filter := model.InvoiceFilter{
+		Archive: c.Query("tab") == "archive", Keyword: strings.TrimSpace(c.Query("keyword")),
+		Sort: c.Query("sort"), Ascending: c.Query("order") == "asc",
+	}
+	invoices, total, totals, err := model.ListAllInvoices(filter, time.Now(), pageInfo)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	pageInfo.SetTotal(int(total))
-	pageInfo.SetItems(invoices)
-	common.ApiSuccess(c, pageInfo)
+	common.ApiSuccess(c, gin.H{"items": invoices, "total": total, "totals": totals})
+}
+
+// GetPrivatePayments lists one tab of the private customers' online payments.
+func GetPrivatePayments(c *gin.Context) {
+	pageInfo := common.GetPageQuery(c)
+	payments, total, totals, err := model.ListPrivatePayments(c.Query("tab") == "archive", time.Now(), pageInfo)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, gin.H{"items": payments, "total": total, "totals": totals})
+}
+
+// ExportCustomerRecords sends every invoice and private payment to the
+// accountant as an Excel workbook, in Russian.
+func ExportCustomerRecords(c *gin.Context) {
+	now := time.Now()
+	invoices, payments, err := model.ExportCustomerRecords(now)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	day := func(seconds int64) xlsx.Date {
+		if seconds == 0 {
+			return xlsx.Date{}
+		}
+		return xlsx.Date(time.Unix(seconds, 0).In(model.InvoiceLocation))
+	}
+	invoiceRows := [][]any{{"Заказчик", "УНП", "Номер счета", "Сумма, BYN", "Дата выставления", "Действителен до", "Статус", "Оплачено, BYN", "Дата оплаты", "Платежное поручение", "Аккаунт"}}
+	for _, invoice := range invoices {
+		status := "Ожидает оплаты"
+		switch {
+		case invoice.Status == model.InvoiceStatusPaid:
+			status = "Оплачен"
+		case invoice.Status == model.InvoiceStatusDeleted:
+			status = "Удален"
+		case invoice.ValidUntil < now.Unix():
+			status = "Не оплачен в срок"
+		}
+		account := "Архив"
+		if invoice.AccountDeleted {
+			account = "Удален"
+		} else if invoice.Active {
+			account = "Активный"
+		}
+		paid := any("")
+		var paymentDate xlsx.Date
+		if invoice.Status == model.InvoiceStatusPaid {
+			paid = xlsx.Money(invoice.PaidKopecks)
+			if date, err := time.ParseInLocation(time.DateOnly, invoice.PaymentDate, model.InvoiceLocation); err == nil {
+				paymentDate = xlsx.Date(date)
+			}
+		}
+		invoiceRows = append(invoiceRows, []any{invoice.Company, invoice.CustomerTaxId, invoice.Number, xlsx.Money(invoice.AmountKopecks),
+			day(invoice.IssuedAt), day(invoice.ValidUntil), status, paid, paymentDate, invoice.PaymentOrder, account})
+	}
+	paymentRows := [][]any{{"Пользователь", "ID пользователя", "Сумма, BYN", "Дата оплаты", "Способ оплаты", "Номер заказа"}}
+	for _, payment := range payments {
+		paymentRows = append(paymentRows, []any{payment.Username, payment.UserId, xlsx.Money(payment.Kopecks), day(payment.PaidAt), payment.Method, payment.TradeNo})
+	}
+	file, err := xlsx.Write([]xlsx.Sheet{{Name: "Счета", Rows: invoiceRows}, {Name: "Частные лица", Rows: paymentRows}})
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	recordManageAudit(c, "customer.export", map[string]any{"invoices": len(invoices), "payments": len(payments)})
+	name := "data1-payments-" + now.In(model.InvoiceLocation).Format(time.DateOnly) + ".xlsx"
+	c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Data(http.StatusOK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", file)
 }
 
 // ConfirmInvoicePayment credits a bank payment. It moves money, so it needs a

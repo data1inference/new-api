@@ -24,6 +24,7 @@ import {
   FileText,
   FlaskConical,
   Key,
+  Landmark,
   LayoutDashboard,
   ListTodo,
   MessageSquare,
@@ -147,6 +148,12 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             title: t('Users'),
             url: '/users',
             icon: Users,
+          },
+          {
+            title: t('Customers and payments'),
+            url: '/customers',
+            icon: Landmark,
+            requiredRole: ROLE.SUPER_ADMIN,
           },
           {
             title: t('Redemption Codes'),

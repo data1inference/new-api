@@ -40,6 +40,7 @@ export type SecurityProofScope =
   | 'account.password.change'
   | 'account.delete'
   | 'invoice.payment.confirm'
+  | 'topup.order.complete'
   | 'admin.user.create'
   | 'admin.user.update'
   | 'admin.user.delete'
@@ -68,6 +69,7 @@ export type VerificationOperation =
         payment_date: string
       }
     }
+  | { scope: 'topup.order.complete'; context: { trade_no: string } }
   | {
       scope: 'account.binding.bind'
       context: { provider: string; email?: string; code?: string }
@@ -109,6 +111,7 @@ export type VerificationOperation =
         SecurityProofScope,
         | 'channel.key.read'
         | 'invoice.payment.confirm'
+        | 'topup.order.complete'
         | 'account.binding.bind'
         | 'account.binding.unbind'
         | 'access_token.generate'

@@ -120,7 +120,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	// router/api-router.go: /api/user (admin)
 	"GET /api/user/":                                   accessTokenScopeRule("user:read"),
 	"GET /api/user/topup":                              accessTokenScopeRule("billing:read"),
-	"POST /api/user/topup/complete":                    accessTokenScopeRule("billing:write"),
+	"POST /api/user/topup/complete":                    accessTokenSessionRule,
 	"GET /api/user/search":                             accessTokenScopeRule("user:read"),
 	"GET /api/user/:id/oauth/bindings":                 accessTokenScopeRule("user:read"),
 	"DELETE /api/user/:id/oauth/bindings/:provider_id": accessTokenScopeRule("user:write"),
@@ -160,6 +160,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	// session, never with an access token.
 	"GET /api/invoice":                         accessTokenSessionRule,
 	"POST /api/invoice/:id/payment":            accessTokenSessionRule,
+	"GET /api/invoice/private":                 accessTokenSessionRule,
+	"GET /api/invoice/export":                  accessTokenSessionRule,
 	"GET /api/price_rate":                      accessTokenScopeRule("option:read"),
 	"PUT /api/price_rate":                      accessTokenSessionRule,
 	"POST /api/price_rate/check":               accessTokenSessionRule,

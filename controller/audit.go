@@ -41,6 +41,8 @@ var auditContentTemplates = map[string]string{
 	"user.legal_entity_delete":  "Deleted company details",
 	"user.invoice_create":       "Created invoice ${number}",
 	"user.invoice_delete":       "Deleted invoice ${number}",
+	"topup.complete":            "Completed online order ${trade_no} by hand",
+	"customer.export":           "Exported ${invoices} invoices and ${payments} private payments",
 	"invoice.payment_confirm":   "Confirmed payment of ${amount} BYN for invoice ${number}",
 	"user.security_verify":      "Completed security verification",
 	"user.password_change":      "Account password change",
