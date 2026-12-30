@@ -720,6 +720,7 @@ func (user *User) finishInsert(inviterId int) {
 			createdUser.Update(false)
 			common.SysLog(common.LogText("initialized the sidebar config for new user %s (role: %d)", createdUser.Username, createdUser.Role))
 		}
+		alertNewCustomer(&createdUser)
 	}
 
 	if common.QuotaForNewUser > 0 {
@@ -777,6 +778,7 @@ func (user *User) FinalizeOAuthUserCreation(inviterId int) {
 			createdUser.Update(false)
 			common.SysLog(common.LogText("initialized the sidebar config for new user %s (role: %d)", createdUser.Username, createdUser.Role))
 		}
+		alertNewCustomer(&createdUser)
 	}
 
 	if common.QuotaForNewUser > 0 {

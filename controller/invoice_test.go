@@ -61,6 +61,9 @@ func TestInvoiceLifecycle(t *testing.T) {
 }
 
 func testInvoiceLifecycle(t *testing.T, dialect string, driver gorm.Dialector) {
+	t.Setenv("SALES_ALERT_SMTP_USER", "alerts@example.test")
+	t.Setenv("SALES_ALERT_SMTP_PASSWORD", "secret")
+	t.Setenv("SALES_ALERT_TO", "sales@example.test")
 	db, err := gorm.Open(driver, &gorm.Config{})
 	require.NoError(t, err)
 	sqlDB, err := db.DB()
@@ -78,9 +81,9 @@ func testInvoiceLifecycle(t *testing.T, dialect string, driver gorm.Dialector) {
 		common.SetMainDatabaseType(previousType)
 		require.NoError(t, sqlDB.Close())
 	})
-	tables := []any{&model.User{}, &model.LegalEntity{}, &model.Invoice{}, &model.InvoiceCounter{}, &model.AuditLog{},
+	tables := []any{&model.User{}, &model.LegalEntity{}, &model.Invoice{}, &model.InvoiceCounter{}, &model.SalesAlert{}, &model.AuditLog{},
 		&model.UserAccessToken{}, &model.TwoFABackupCode{}, &model.TwoFA{}, &model.UserSession{}, &model.AuthFlow{},
-		&model.PasskeyCredential{}, &model.Token{}, &model.ExternalIdentityClaim{}, &model.UserOAuthBinding{}, &model.PriceChangeNotice{}, &model.TopUp{}}
+		&model.PasskeyCredential{}, &model.Token{}, &model.ExternalIdentityClaim{}, &model.UserOAuthBinding{}, &model.PriceChangeNotice{}, &model.TopUp{}, &model.Log{}}
 	require.NoError(t, db.Migrator().DropTable(tables...))
 	// Twice: a restart must not fail on the existing schema.
 	require.NoError(t, db.AutoMigrate(tables...))
@@ -278,7 +281,7 @@ func testInvoiceLifecycle(t *testing.T, dialect string, driver gorm.Dialector) {
 	require.NoError(t, db.Create(&private).Error)
 	require.NoError(t, db.Create(&[]model.TopUp{
 		{UserId: private.Id, Money: 10.5, TradeNo: "p-1", Status: common.TopUpStatusSuccess, CompleteTime: time.Now().Unix()},
-		{UserId: private.Id, Money: 20, TradeNo: "p-2", Status: common.TopUpStatusPending},
+		{UserId: private.Id, Money: 20, Amount: 20, TradeNo: "p-2", Status: common.TopUpStatusPending},
 		{UserId: owner, Money: 30, TradeNo: "p-3", Status: common.TopUpStatusSuccess, CompleteTime: time.Now().Unix()},
 	}).Error)
 	payments, count, sums, err := model.ListPrivatePayments(false, time.Now(), &common.PageInfo{Page: 1, PageSize: 10})
@@ -305,6 +308,28 @@ func testInvoiceLifecycle(t *testing.T, dialect string, driver gorm.Dialector) {
 		require.NoError(t, err)
 		require.NoError(t, xml.Unmarshal(content, new(struct{})), name)
 	}
+
+	// Every event left one alert for the sales mailbox; repeating it adds none.
+	newcomer := model.User{Username: "newcomer<b>", Password: "password123", Role: common.RoleCommonUser}
+	require.NoError(t, newcomer.Insert(0))
+	details := model.LegalEntity{UserId: newcomer.Id, Name: "ООО «Новая»", TaxId: "100582333"}
+	require.NoError(t, model.SaveLegalEntity(&details))
+	details.Id = 0
+	require.NoError(t, model.SaveLegalEntity(&details))
+	require.NoError(t, model.ManualCompleteTopUp("p-2", ""))
+	require.NoError(t, model.ManualCompleteTopUp("p-2", ""))
+	var alerts []model.SalesAlert
+	require.NoError(t, db.Order("id").Find(&alerts).Error)
+	events := map[string]int{}
+	for _, alert := range alerts {
+		event, _, _ := strings.Cut(alert.Subject, ":")
+		events[event]++
+		assert.Contains(t, alert.Body, "User ID: ")
+		assert.NotContains(t, alert.Body, "<b>", "names are escaped")
+	}
+	assert.Equal(t, map[string]int{"New invoice created": 6, "Payment confirmed": 2, "New customer registered": 1,
+		"New business customer registered": 1, "Order completed": 1}, events)
+	assert.Contains(t, alerts[0].Subject, "100582333, 50.50 BYN")
 
 	// Accounting documents outlive the account.
 	_, err = model.HardDeleteUserById(owner)
