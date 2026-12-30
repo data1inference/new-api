@@ -8098,6 +8098,15 @@
     "Private": "Particulier",
     "Company": "Entreprise",
     "UNP": "UNP",
-    "Filter by user, email, company or UNP...": "Filtrer par utilisateur, e-mail, entreprise ou UNP..."
+    "Filter by user, email, company or UNP...": "Filtrer par utilisateur, e-mail, entreprise ou UNP...",
+    "Documents for companies": "Documents pour les entreprises",
+    "Acts": "Actes",
+    "Act number": "Numéro d’acte",
+    "No acts yet": "Aucun acte pour le moment",
+    "Failed to open the act": "Impossible d’ouvrir l’acte",
+    "Act preview": "Aperçu de l’acte",
+    "Search by name, tax ID or act number": "Rechercher par nom, identifiant fiscal ou numéro d’acte",
+    "Act not found": "Acte introuvable",
+    "Invoices tab": "Factures"
   }
 }

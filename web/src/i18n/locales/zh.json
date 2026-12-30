@@ -8098,6 +8098,15 @@
     "Private": "个人",
     "Company": "公司",
     "UNP": "UNP",
-    "Filter by user, email, company or UNP...": "按用户、邮箱、公司或 UNP 筛选..."
+    "Filter by user, email, company or UNP...": "按用户、邮箱、公司或 UNP 筛选...",
+    "Documents for companies": "企业单据",
+    "Acts": "验收单",
+    "Act number": "验收单编号",
+    "No acts yet": "暂无验收单",
+    "Failed to open the act": "无法打开验收单",
+    "Act preview": "验收单预览",
+    "Search by name, tax ID or act number": "按名称、税号或验收单编号搜索",
+    "Act not found": "未找到验收单",
+    "Invoices tab": "账单"
   }
 }

@@ -8098,6 +8098,15 @@
     "Private": "Частный",
     "Company": "Компания",
     "UNP": "УНП",
-    "Filter by user, email, company or UNP...": "Имя, компания или УНП..."
+    "Filter by user, email, company or UNP...": "Имя, компания или УНП...",
+    "Documents for companies": "Документы для компаний",
+    "Acts": "Акты",
+    "Act number": "Номер акта",
+    "No acts yet": "Актов пока нет",
+    "Failed to open the act": "Не удалось открыть акт",
+    "Act preview": "Просмотр акта",
+    "Search by name, tax ID or act number": "Поиск по названию, УНП или номеру акта",
+    "Act not found": "Акт не найден",
+    "Invoices tab": "Счета"
   }
 }

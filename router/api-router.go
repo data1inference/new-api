@@ -112,6 +112,8 @@ func SetApiRouter(router *gin.Engine) {
 				selfRoute.POST("/self/invoices", middleware.UserCriticalRateLimit("invoice"), controller.CreateSelfInvoice)
 				selfRoute.GET("/self/invoices/:id/pdf", controller.GetSelfInvoicePDF)
 				selfRoute.DELETE("/self/invoices/:id", middleware.UserCriticalRateLimit("invoice"), controller.DeleteSelfInvoice)
+				selfRoute.GET("/self/acts", controller.GetSelfActs)
+				selfRoute.GET("/self/acts/:id/pdf", controller.GetSelfActPDF)
 				accessTokenRoute := selfRoute.Group("/access_tokens")
 				accessTokenRoute.Use(middleware.DisableCache())
 				{
@@ -363,6 +365,13 @@ func SetApiRouter(router *gin.Engine) {
 			invoiceRoute.GET("/private", controller.GetPrivatePayments)
 			invoiceRoute.GET("/export", controller.ExportCustomerRecords)
 			invoiceRoute.POST("/:id/payment", controller.ConfirmInvoicePayment)
+		}
+
+		actRoute := apiRouter.Group("/act")
+		actRoute.Use(middleware.DisableCache(), middleware.RootAuth())
+		{
+			actRoute.GET("", controller.GetAllActs)
+			actRoute.GET("/:id/pdf", controller.GetActPDF)
 		}
 
 		priceRateRoute := apiRouter.Group("/price_rate")

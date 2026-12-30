@@ -26,6 +26,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 
 import { getCustomerExport } from './api'
 import { BusinessAccounts } from './components/business-accounts'
+import { BusinessActs } from './components/business-acts'
 import { PrivateAccounts } from './components/private-accounts'
 
 export function Customers() {
@@ -64,6 +65,7 @@ export function Customers() {
       <SectionPageLayout.Content>
         <div className='space-y-4'>
           <BusinessAccounts />
+          <BusinessActs />
           <PrivateAccounts />
         </div>
       </SectionPageLayout.Content>

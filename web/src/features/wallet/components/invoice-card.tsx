@@ -38,7 +38,9 @@ import { Dialog } from '@/components/dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TitledCard } from '@/components/ui/titled-card'
+import { ActsTable } from '@/features/acts/acts-table'
 import {
   getSelfLegalEntity,
   selfLegalEntityQueryKey,
@@ -64,6 +66,7 @@ export function InvoiceCard() {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const queryClient = useQueryClient()
+  const [tab, setTab] = useState<'invoices' | 'acts'>('invoices')
   const [amount, setAmount] = useState('')
   const [creating, setCreating] = useState(false)
   const [page, setPage] = useState(1)
@@ -308,12 +311,13 @@ export function InvoiceCard() {
 
   return (
     <TitledCard
-      title={t('Invoice for bank transfer')}
+      title={t('Documents for companies')}
       description={t('For companies and sole proprietors')}
       icon={<FileText />}
       disableHoverEffect
       contentClassName='space-y-3 p-3 sm:p-5'
       action={
+        tab === 'invoices' &&
         hasDetails && (
           <form onSubmit={create} className='flex gap-2'>
             <Input
@@ -332,46 +336,62 @@ export function InvoiceCard() {
         )
       }
     >
-      {!entity.isPending && !hasDetails && (
-        <p className='text-muted-foreground text-sm'>
-          {t('Save the company details in your profile first')}{' '}
-          <Link to='/profile' className='text-primary underline'>
-            {t('Open profile')}
-          </Link>
-        </p>
-      )}
-      {hasDetails && (
-        <p className='text-muted-foreground text-xs'>
-          {t(
-            'From 50 BYN. Up to 5 invoices and 10,000 BYN in 24 hours. Invoices are issued in Russian.'
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setTab(value as 'invoices' | 'acts')}
+      >
+        <TabsList>
+          <TabsTrigger value='invoices'>{t('Invoices tab')}</TabsTrigger>
+          <TabsTrigger value='acts'>{t('Acts')}</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {tab === 'acts' && <ActsTable />}
+
+      {tab === 'invoices' && (
+        <>
+          {!entity.isPending && !hasDetails && (
+            <p className='text-muted-foreground text-sm'>
+              {t('Save the company details in your profile first')}{' '}
+              <Link to='/profile' className='text-primary underline'>
+                {t('Open profile')}
+              </Link>
+            </p>
           )}
-        </p>
-      )}
+          {hasDetails && (
+            <p className='text-muted-foreground text-xs'>
+              {t(
+                'From 50 BYN. Up to 5 invoices and 10,000 BYN in 24 hours. Invoices are issued in Russian.'
+              )}
+            </p>
+          )}
 
-      {items.length > 0 && <DataTableView table={table} />}
+          {items.length > 0 && <DataTableView table={table} />}
 
-      {pages > 1 && (
-        <div className='flex items-center justify-end gap-2 text-sm'>
-          <Button
-            variant='outline'
-            size='sm'
-            disabled={page <= 1}
-            onClick={() => setPage(page - 1)}
-          >
-            {t('Previous page')}
-          </Button>
-          <span className='tabular-nums'>
-            {page} / {pages}
-          </span>
-          <Button
-            variant='outline'
-            size='sm'
-            disabled={page >= pages}
-            onClick={() => setPage(page + 1)}
-          >
-            {t('Next page')}
-          </Button>
-        </div>
+          {pages > 1 && (
+            <div className='flex items-center justify-end gap-2 text-sm'>
+              <Button
+                variant='outline'
+                size='sm'
+                disabled={page <= 1}
+                onClick={() => setPage(page - 1)}
+              >
+                {t('Previous page')}
+              </Button>
+              <span className='tabular-nums'>
+                {page} / {pages}
+              </span>
+              <Button
+                variant='outline'
+                size='sm'
+                disabled={page >= pages}
+                onClick={() => setPage(page + 1)}
+              >
+                {t('Next page')}
+              </Button>
+            </div>
+          )}
+        </>
       )}
 
       {preview && (

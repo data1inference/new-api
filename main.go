@@ -192,6 +192,7 @@ func main() {
 	service.StartSystemTaskRunner()
 	if common.IsMasterNode {
 		service.StartSalesAlertSender()
+		service.StartActTask()
 	}
 
 	if os.Getenv("BATCH_UPDATE_ENABLED") == "true" {

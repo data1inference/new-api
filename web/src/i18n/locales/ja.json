@@ -8098,6 +8098,15 @@
     "Private": "個人",
     "Company": "会社",
     "UNP": "UNP",
-    "Filter by user, email, company or UNP...": "ユーザー、メール、会社、UNPで絞り込み..."
+    "Filter by user, email, company or UNP...": "ユーザー、メール、会社、UNPで絞り込み...",
+    "Documents for companies": "法人向け書類",
+    "Acts": "完了証明書",
+    "Act number": "証明書番号",
+    "No acts yet": "完了証明書はまだありません",
+    "Failed to open the act": "完了証明書を開けませんでした",
+    "Act preview": "完了証明書のプレビュー",
+    "Search by name, tax ID or act number": "名称、税番号、証明書番号で検索",
+    "Act not found": "完了証明書が見つかりません",
+    "Invoices tab": "請求書"
   }
 }

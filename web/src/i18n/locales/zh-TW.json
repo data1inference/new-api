@@ -8098,6 +8098,15 @@
     "Private": "個人",
     "Company": "公司",
     "UNP": "UNP",
-    "Filter by user, email, company or UNP...": "依使用者、電子郵件、公司或 UNP 篩選..."
+    "Filter by user, email, company or UNP...": "依使用者、電子郵件、公司或 UNP 篩選...",
+    "Documents for companies": "企業單據",
+    "Acts": "驗收單",
+    "Act number": "驗收單編號",
+    "No acts yet": "尚無驗收單",
+    "Failed to open the act": "無法開啟驗收單",
+    "Act preview": "驗收單預覽",
+    "Search by name, tax ID or act number": "依名稱、稅號或驗收單編號搜尋",
+    "Act not found": "找不到驗收單",
+    "Invoices tab": "帳單"
   }
 }
