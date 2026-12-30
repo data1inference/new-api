@@ -8026,7 +8026,6 @@
     "Amount, BYN": "金額（BYN）",
     "Create invoice": "建立帳單",
     "Awaiting payment": "待付款",
-    "Issued {{date}}, valid until {{until}}": "開立於 {{date}}，有效期限至 {{until}}",
     "Invoice preview": "帳單預覽",
     "Delete invoice № {{number}}?": "刪除帳單 № {{number}}？",
     "It stays in the list marked as deleted, and its number is not used again.": "它會保留在清單中並標記為已刪除，編號不會再次使用。",
@@ -8066,6 +8065,11 @@
     "Enter the payment order number": "請輸入付款單編號",
     "Enter the payment date": "請輸入付款日期",
     "Payment for invoice {{number}} received, amount added: {{quota}}": "已收到帳單 {{number}} 的付款，增加額度：{{quota}}",
-    "Confirmed payment of {{amount}} BYN for invoice {{number}}": "確認帳單 {{number}} 付款 {{amount}} BYN"
+    "Confirmed payment of {{amount}} BYN for invoice {{number}}": "確認帳單 {{number}} 付款 {{amount}} BYN",
+    "Issue date": "開立日期",
+    "Valid until": "有效期限至",
+    "Invoice paid": "已支付",
+    "Paid amount": "支付金額",
+    "Paid date": "支付日期"
   }
 }

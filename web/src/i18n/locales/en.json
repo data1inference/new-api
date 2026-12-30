@@ -8026,7 +8026,6 @@
     "Amount, BYN": "Amount, BYN",
     "Create invoice": "Create invoice",
     "Awaiting payment": "Awaiting payment",
-    "Issued {{date}}, valid until {{until}}": "Issued {{date}}, valid until {{until}}",
     "Invoice preview": "Invoice preview",
     "Delete invoice № {{number}}?": "Delete invoice № {{number}}?",
     "It stays in the list marked as deleted, and its number is not used again.": "It stays in the list marked as deleted, and its number is not used again.",
@@ -8066,6 +8065,11 @@
     "Enter the payment order number": "Enter the payment order number",
     "Enter the payment date": "Enter the payment date",
     "Payment for invoice {{number}} received, amount added: {{quota}}": "Payment for invoice {{number}} received, amount added: {{quota}}",
-    "Confirmed payment of {{amount}} BYN for invoice {{number}}": "Confirmed payment of {{amount}} BYN for invoice {{number}}"
+    "Confirmed payment of {{amount}} BYN for invoice {{number}}": "Confirmed payment of {{amount}} BYN for invoice {{number}}",
+    "Issue date": "Issue date",
+    "Valid until": "Valid until",
+    "Invoice paid": "Invoice paid",
+    "Paid amount": "Paid amount",
+    "Paid date": "Paid date"
   }
 }

@@ -8026,7 +8026,6 @@
     "Amount, BYN": "金額（BYN）",
     "Create invoice": "請求書を作成",
     "Awaiting payment": "支払い待ち",
-    "Issued {{date}}, valid until {{until}}": "発行日 {{date}}、有効期限 {{until}}",
     "Invoice preview": "請求書のプレビュー",
     "Delete invoice № {{number}}?": "請求書 № {{number}} を削除しますか？",
     "It stays in the list marked as deleted, and its number is not used again.": "削除済みとして一覧に残り、番号は再利用されません。",
@@ -8066,6 +8065,11 @@
     "Enter the payment order number": "振込依頼書番号を入力してください",
     "Enter the payment date": "入金日を入力してください",
     "Payment for invoice {{number}} received, amount added: {{quota}}": "請求書 {{number}} の入金を受領、追加額: {{quota}}",
-    "Confirmed payment of {{amount}} BYN for invoice {{number}}": "請求書 {{number}} の入金 {{amount}} BYN を確認"
+    "Confirmed payment of {{amount}} BYN for invoice {{number}}": "請求書 {{number}} の入金 {{amount}} BYN を確認",
+    "Issue date": "発行日",
+    "Valid until": "有効期限",
+    "Invoice paid": "支払済み",
+    "Paid amount": "支払額",
+    "Paid date": "支払日"
   }
 }

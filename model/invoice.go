@@ -60,7 +60,7 @@ type Invoice struct {
 	PaidAt       int64  `json:"-" gorm:"type:bigint"`
 	PaidKopecks  int64  `json:"paid_kopecks" gorm:"type:bigint"`
 	PaymentOrder string `json:"-" gorm:"type:varchar(50)"`
-	PaymentDate  string `json:"-" gorm:"type:varchar(10)"`
+	PaymentDate  string `json:"payment_date" gorm:"type:varchar(10)"`
 	ConfirmedBy  int    `json:"-"`
 	// Buyer is the copy of the company details taken at issue, as JSON. Later
 	// edits of the profile must not change an issued document.
@@ -146,14 +146,31 @@ func CreateInvoice(userID int, amountKopecks int64, now time.Time, render func(*
 	return invoice, nil
 }
 
-// ListInvoices returns the invoices of an account, deleted ones included.
-func ListInvoices(userID int, pageInfo *common.PageInfo) ([]*Invoice, int64, error) {
+// invoiceOrders lists the columns behind each way a customer can sort. Only
+// these names reach the query.
+var invoiceOrders = map[string][]string{
+	"issued": {"issued_at", "id"},
+	"number": {"year", "sequence"},
+	"amount": {"amount_kopecks", "id"},
+}
+
+// ListInvoices returns the invoices of an account, deleted ones included. An
+// unknown sort means by date of issue.
+func ListInvoices(userID int, sort string, ascending bool, pageInfo *common.PageInfo) ([]*Invoice, int64, error) {
 	invoices := []*Invoice{}
 	var total int64
 	if err := DB.Model(&Invoice{}).Where("user_id = ?", userID).Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
-	err := DB.Omit("pdf", "buyer").Where("user_id = ?", userID).Order("id desc").
+	columns, known := invoiceOrders[sort]
+	if !known {
+		columns = invoiceOrders["issued"]
+	}
+	query := DB.Omit("pdf", "buyer").Where("user_id = ?", userID)
+	for _, column := range columns {
+		query = query.Order(clause.OrderByColumn{Column: clause.Column{Name: column}, Desc: !ascending})
+	}
+	err := query.
 		Limit(pageInfo.GetPageSize()).Offset(pageInfo.GetStartIdx()).Find(&invoices).Error
 	return invoices, total, err
 }

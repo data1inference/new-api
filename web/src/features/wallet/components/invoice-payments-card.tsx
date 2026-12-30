@@ -38,7 +38,7 @@ import { AuthOperationError } from '@/lib/secure-verification'
 
 import {
   type AdminInvoice,
-  INVOICE_PAGE_SIZE,
+  ADMIN_INVOICE_PAGE_SIZE,
   confirmInvoicePayment,
   getAllInvoices,
   parseKopecks,
@@ -65,7 +65,9 @@ export function InvoicePaymentsCard(props: { onPaid: () => void }) {
     queryFn: () => getAllInvoices(page, search.trim()),
   })
   const items = invoices.data?.data?.items ?? []
-  const pages = Math.ceil((invoices.data?.data?.total ?? 0) / INVOICE_PAGE_SIZE)
+  const pages = Math.ceil(
+    (invoices.data?.data?.total ?? 0) / ADMIN_INVOICE_PAGE_SIZE
+  )
 
   const kopecks = parseKopecks(amount)
   const ready =

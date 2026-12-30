@@ -16,19 +16,28 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
+import type { ColumnDef, SortingState } from '@tanstack/react-table'
 import { Download, Eye, FileText, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import {
+  DataTableColumnHeader,
+  DataTableView,
+  useDataTable,
+} from '@/components/data-table'
 import { Dialog } from '@/components/dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { TitledCard } from '@/components/ui/titled-card'
 import {
   getSelfLegalEntity,
@@ -62,19 +71,30 @@ export function InvoiceCard() {
   const [toDelete, setToDelete] = useState<Invoice>()
   const [deleting, setDeleting] = useState(false)
   const [openedAt] = useState(() => Date.now())
+  const [sorting, setSorting] = useState<SortingState>([
+    { id: 'issued', desc: true },
+  ])
+  const sort = sorting[0]?.id ?? 'issued'
+  const descending = sorting[0]?.desc ?? true
 
   const entity = useQuery({
     queryKey: selfLegalEntityQueryKey,
-    queryFn: getSelfLegalEntity,
+    // The profile page shares this cache entry, so it has the same shape.
+    queryFn: async () => {
+      const response = await getSelfLegalEntity()
+      if (!response.success) throw new Error(response.message)
+      return response.data ?? null
+    },
   })
   const invoices = useQuery({
-    queryKey: [...invoicesQueryKey, page],
-    queryFn: () => getInvoices(page),
+    queryKey: [...invoicesQueryKey, page, sort, descending],
+    queryFn: () => getInvoices(page, sort, descending),
+    placeholderData: keepPreviousData,
   })
   const items = invoices.data?.data?.items ?? []
   const total = invoices.data?.data?.total ?? 0
   const pages = Math.ceil(total / INVOICE_PAGE_SIZE)
-  const hasDetails = Boolean(entity.data?.data)
+  const hasDetails = Boolean(entity.data)
 
   const kopecks = parseKopecks(amount)
   const validAmount = kopecks >= MIN_KOPECKS && kopecks <= MAX_KOPECKS
@@ -146,11 +166,145 @@ export function InvoiceCard() {
     }
   }
 
-  const formatDay = (seconds: number) =>
+  const formatDay = (date: Date) =>
     // Invoice dates are Minsk dates, whatever the browser's time zone.
-    new Date(seconds * 1000).toLocaleDateString(locale, {
-      timeZone: 'Europe/Minsk',
-    })
+    date.toLocaleDateString(locale, { timeZone: 'Europe/Minsk' })
+  const money = (kopecks: number) =>
+    `${(kopecks / 100).toLocaleString(locale, { minimumFractionDigits: 2 })} BYN`
+
+  const columns: ColumnDef<Invoice>[] = [
+    {
+      id: 'number',
+      accessorKey: 'number',
+      enableHiding: false,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('Invoice number')} />
+      ),
+    },
+    {
+      id: 'amount',
+      accessorKey: 'amount_kopecks',
+      enableHiding: false,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('Amount')} />
+      ),
+      cell: ({ row }) => money(row.original.amount_kopecks),
+    },
+    {
+      id: 'issued',
+      accessorKey: 'issued_at',
+      enableHiding: false,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('Issue date')} />
+      ),
+      cell: ({ row }) => formatDay(new Date(row.original.issued_at * 1000)),
+    },
+    {
+      id: 'valid_until',
+      enableSorting: false,
+      header: t('Valid until'),
+      cell: ({ row }) => formatDay(new Date(row.original.valid_until * 1000)),
+    },
+    {
+      id: 'status',
+      enableSorting: false,
+      header: t('Status'),
+      cell: ({ row }) => {
+        const invoice = row.original
+        let status = t('Awaiting payment')
+        if (invoice.status === 'paid') {
+          status = t('Invoice paid')
+        } else if (invoice.status === 'deleted') {
+          status = t('Deleted')
+        } else if (invoice.valid_until * 1000 < openedAt) {
+          status = t('Not paid in time')
+        }
+        return (
+          <Badge
+            variant={invoice.status === 'deleted' ? 'outline' : 'secondary'}
+          >
+            {status}
+          </Badge>
+        )
+      },
+    },
+    {
+      id: 'paid_amount',
+      enableSorting: false,
+      header: t('Paid amount'),
+      cell: ({ row }) =>
+        row.original.status === 'paid' ? money(row.original.paid_kopecks) : '—',
+    },
+    {
+      id: 'paid_date',
+      enableSorting: false,
+      header: t('Paid date'),
+      // The date of the bank payment, a calendar day without a time.
+      cell: ({ row }) =>
+        row.original.payment_date
+          ? formatDay(new Date(`${row.original.payment_date}T12:00:00+03:00`))
+          : '—',
+    },
+    {
+      id: 'actions',
+      enableSorting: false,
+      header: t('Actions'),
+      cell: ({ row }) => {
+        const invoice = row.original
+        if (invoice.status === 'deleted') return null
+        return (
+          <div className='flex gap-1'>
+            <Button
+              variant='ghost'
+              size='icon'
+              aria-label={t('Preview')}
+              title={t('Preview')}
+              onClick={() => openPdf(invoice, 'preview')}
+            >
+              <Eye />
+            </Button>
+            <Button
+              variant='ghost'
+              size='icon'
+              aria-label={t('Download')}
+              title={t('Download')}
+              onClick={() => openPdf(invoice, 'download')}
+            >
+              <Download />
+            </Button>
+            {invoice.status !== 'paid' && (
+              <Button
+                variant='ghost'
+                size='icon'
+                aria-label={t('Delete')}
+                title={t('Delete')}
+                onClick={() => setToDelete(invoice)}
+              >
+                <Trash2 />
+              </Button>
+            )}
+          </div>
+        )
+      },
+    },
+  ]
+
+  const { table } = useDataTable({
+    data: items,
+    columns,
+    getRowId: (invoice) => String(invoice.id),
+    totalCount: total,
+    pagination: { pageIndex: page - 1, pageSize: INVOICE_PAGE_SIZE },
+    manualPagination: true,
+    manualSorting: true,
+    sorting,
+    onSortingChange: (next) => {
+      setSorting(next)
+      setPage(1)
+    },
+    columnVisibilityStorageKey: false,
+    columnSizingStorageKey: false,
+  })
 
   return (
     <TitledCard
@@ -158,7 +312,25 @@ export function InvoiceCard() {
       description={t('For companies and sole proprietors')}
       icon={<FileText />}
       disableHoverEffect
-      contentClassName='space-y-4 p-3 sm:p-5'
+      contentClassName='space-y-3 p-3 sm:p-5'
+      action={
+        hasDetails && (
+          <form onSubmit={create} className='flex gap-2'>
+            <Input
+              aria-label={t('Amount, BYN')}
+              inputMode='decimal'
+              autoComplete='off'
+              placeholder={t('Amount, BYN')}
+              className='w-full sm:w-40'
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+            />
+            <Button type='submit' disabled={!validAmount || creating}>
+              {t('Create invoice')}
+            </Button>
+          </form>
+        )
+      }
     >
       {!entity.isPending && !hasDetails && (
         <p className='text-muted-foreground text-sm'>
@@ -169,110 +341,14 @@ export function InvoiceCard() {
         </p>
       )}
       {hasDetails && (
-        <form onSubmit={create} className='space-y-1.5'>
-          <Label htmlFor='invoice-amount'>{t('Amount, BYN')}</Label>
-          <div className='flex flex-col gap-2 sm:flex-row'>
-            <Input
-              id='invoice-amount'
-              inputMode='decimal'
-              autoComplete='off'
-              placeholder='100'
-              className='sm:max-w-xs'
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-            />
-            <Button type='submit' disabled={!validAmount || creating}>
-              {t('Create invoice')}
-            </Button>
-          </div>
-          <p className='text-muted-foreground text-xs'>
-            {t(
-              'From 50 BYN. Up to 5 invoices and 10,000 BYN in 24 hours. Invoices are issued in Russian.'
-            )}
-          </p>
-        </form>
+        <p className='text-muted-foreground text-xs'>
+          {t(
+            'From 50 BYN. Up to 5 invoices and 10,000 BYN in 24 hours. Invoices are issued in Russian.'
+          )}
+        </p>
       )}
 
-      {items.length > 0 && (
-        <ul className='divide-y rounded-lg border'>
-          {items.map((invoice) => {
-            const deleted = invoice.status === 'deleted'
-            const paid = invoice.status === 'paid'
-            let status = t('Awaiting payment')
-            if (paid) {
-              status = t('Paid {{amount}} BYN', {
-                amount: (invoice.paid_kopecks / 100).toLocaleString(locale, {
-                  minimumFractionDigits: 2,
-                }),
-              })
-            } else if (deleted) {
-              status = t('Deleted')
-            } else if (invoice.valid_until * 1000 < openedAt) {
-              status = t('Not paid in time')
-            }
-            return (
-              <li
-                key={invoice.id}
-                className='flex flex-wrap items-center justify-between gap-2 px-3 py-2'
-              >
-                <div className={deleted ? 'text-muted-foreground' : undefined}>
-                  <div className='flex flex-wrap items-center gap-2 text-sm font-medium'>
-                    <span>№ {invoice.number}</span>
-                    <span className='tabular-nums'>
-                      {(invoice.amount_kopecks / 100).toLocaleString(locale, {
-                        minimumFractionDigits: 2,
-                      })}{' '}
-                      BYN
-                    </span>
-                    <Badge variant={deleted ? 'outline' : 'secondary'}>
-                      {status}
-                    </Badge>
-                  </div>
-                  <div className='text-muted-foreground text-xs'>
-                    {t('Issued {{date}}, valid until {{until}}', {
-                      date: formatDay(invoice.issued_at),
-                      until: formatDay(invoice.valid_until),
-                    })}
-                  </div>
-                </div>
-                {!deleted && (
-                  <div className='flex gap-1'>
-                    <Button
-                      variant='ghost'
-                      size='icon'
-                      aria-label={t('Preview')}
-                      title={t('Preview')}
-                      onClick={() => openPdf(invoice, 'preview')}
-                    >
-                      <Eye />
-                    </Button>
-                    <Button
-                      variant='ghost'
-                      size='icon'
-                      aria-label={t('Download')}
-                      title={t('Download')}
-                      onClick={() => openPdf(invoice, 'download')}
-                    >
-                      <Download />
-                    </Button>
-                    {!paid && (
-                      <Button
-                        variant='ghost'
-                        size='icon'
-                        aria-label={t('Delete')}
-                        title={t('Delete')}
-                        onClick={() => setToDelete(invoice)}
-                      >
-                        <Trash2 />
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      {items.length > 0 && <DataTableView table={table} />}
 
       {pages > 1 && (
         <div className='flex items-center justify-end gap-2 text-sm'>

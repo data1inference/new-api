@@ -94,7 +94,7 @@ func renderInvoice(invoice *model.Invoice, entity *model.LegalEntity) ([]byte, e
 
 func GetSelfInvoices(c *gin.Context) {
 	pageInfo := common.GetPageQuery(c)
-	invoices, total, err := model.ListInvoices(c.GetInt("id"), pageInfo)
+	invoices, total, err := model.ListInvoices(c.GetInt("id"), c.Query("sort"), c.Query("order") == "asc", pageInfo)
 	if err != nil {
 		common.ApiError(c, err)
 		return
