@@ -105,6 +105,24 @@ func SendEmail(subject string, receiver string, content string) error {
 	if settings.from == "" { // for compatibility
 		settings.from = settings.username
 	}
+	return settings.send(systemName, subject, receiver, content)
+}
+
+// SendEmailFromMailbox sends through the configured SMTP server, signed in as
+// another mailbox of the same provider. The password never travels unencrypted.
+func SendEmailFromMailbox(account, password, subject, receiver, content string) error {
+	settings := smtpSettingsSnapshot()
+	if !settings.implicitTLS && !settings.startTLS {
+		return NewMessage("SMTP server is not configured")
+	}
+	settings.from, settings.username, settings.password = account, account, password
+	OptionMapRWMutex.RLock()
+	systemName := SystemName
+	OptionMapRWMutex.RUnlock()
+	return settings.send(systemName, subject, receiver, content)
+}
+
+func (settings smtpSettings) send(systemName, subject, receiver, content string) error {
 	id, err := generateMessageID(settings.from)
 	if err != nil {
 		return err

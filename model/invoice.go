@@ -148,6 +148,7 @@ func CreateInvoice(userID int, amountKopecks int64, now time.Time, render func(*
 	if err != nil {
 		return nil, err
 	}
+	alertNewInvoice(invoice)
 	return invoice, nil
 }
 
@@ -270,5 +271,6 @@ func ConfirmInvoicePayment(id int, payment InvoicePayment, adminID int, callerIp
 	}
 	syncCreditUserQuotaCache(invoice.UserId, quota, common.LogText("invoice payment"))
 	RecordTopupLog(invoice.UserId, common.NewMessage("Payment for invoice {{number}} received, amount added: {{quota}}", map[string]any{"number": invoice.Number, "quota": logger.FormatQuota(quota)}), callerIp, "bank_transfer", "admin")
+	alertInvoicePaid(&invoice, payment)
 	return &invoice, nil
 }

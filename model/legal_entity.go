@@ -189,7 +189,8 @@ func GetLegalEntity(userID int) (*LegalEntity, error) {
 
 // SaveLegalEntity creates or replaces the details of an account.
 func SaveLegalEntity(entity *LegalEntity) error {
-	return DB.Transaction(func(tx *gorm.DB) error {
+	first := false
+	err := DB.Transaction(func(tx *gorm.DB) error {
 		// Locking the user serialises saves and refuses deleted accounts.
 		var user User
 		if err := lockForUpdate(tx).Select("id").First(&user, entity.UserId).Error; err != nil {
@@ -206,8 +207,13 @@ func SaveLegalEntity(entity *LegalEntity) error {
 		if current.ConsentVersion == LegalEntityConsentVersion {
 			entity.ConsentedAt = current.ConsentedAt
 		}
+		first = current.Id == 0
 		return tx.Save(entity).Error
 	})
+	if err == nil && first {
+		alertNewBusinessCustomer(entity)
+	}
+	return err
 }
 
 // DeleteLegalEntity makes the account an individual one again and reports
