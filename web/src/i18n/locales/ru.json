@@ -8026,7 +8026,6 @@
     "Amount, BYN": "Сумма, BYN",
     "Create invoice": "Создать счет",
     "Awaiting payment": "Ожидает оплаты",
-    "Issued {{date}}, valid until {{until}}": "Выставлен {{date}}, действителен до {{until}}",
     "Invoice preview": "Просмотр счета",
     "Delete invoice № {{number}}?": "Удалить счет № {{number}}?",
     "It stays in the list marked as deleted, and its number is not used again.": "Он останется в списке с пометкой «Удален», а его номер больше не будет использован.",
@@ -8066,6 +8065,11 @@
     "Enter the payment order number": "Введите номер платежного поручения",
     "Enter the payment date": "Введите дату платежа",
     "Payment for invoice {{number}} received, amount added: {{quota}}": "Получена оплата по счету {{number}}, зачислено: {{quota}}",
-    "Confirmed payment of {{amount}} BYN for invoice {{number}}": "Подтвердил оплату {{amount}} BYN по счету {{number}}"
+    "Confirmed payment of {{amount}} BYN for invoice {{number}}": "Подтвердил оплату {{amount}} BYN по счету {{number}}",
+    "Issue date": "Дата выставления",
+    "Valid until": "Действителен до",
+    "Invoice paid": "Оплачен",
+    "Paid amount": "Оплаченная сумма",
+    "Paid date": "Дата оплаты"
   }
 }

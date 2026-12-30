@@ -35,7 +35,7 @@ vi.mock('@tanstack/react-router', () => ({
   Link: (props: { children: React.ReactNode }) => <a>{props.children}</a>,
 }))
 
-function respond(entity: object | null) {
+function respond(entity: object | null, client = new QueryClient()) {
   vi.spyOn(api, 'get').mockImplementation(async (url: string) => ({
     data: {
       success: true,
@@ -55,7 +55,7 @@ function respond(entity: object | null) {
     },
   }))
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <InvoiceCard />
     </QueryClientProvider>
   )
@@ -83,7 +83,7 @@ it('creates an invoice from 50 BYN and offers no actions for a deleted one', asy
   expect(post).toHaveBeenCalledWith('/api/user/self/invoices', {
     amount: '50,5',
   })
-  expect(await screen.findByText('№ 2026-0002')).toBeVisible()
+  expect(await screen.findByText('2026-0002')).toBeVisible()
   expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(1)
 })
 
@@ -91,4 +91,34 @@ it('asks an individual to save company details first', async () => {
   respond(null)
   expect(await screen.findByText('Open profile')).toBeVisible()
   expect(screen.queryByLabelText('Amount, BYN')).toBeNull()
+})
+
+it('shows the form as soon as the profile page has saved the details', async () => {
+  // The profile page writes the saved details straight into the shared cache.
+  const client = new QueryClient({
+    defaultOptions: { queries: { staleTime: 60_000 } },
+  })
+  client.setQueryData(['legal-entity', 'self'], { name: 'Company' })
+  respond(null, client)
+  expect(await screen.findByLabelText('Amount, BYN')).toBeVisible()
+})
+
+it('lists the newest first and asks the server to sort by another column', async () => {
+  respond({ name: 'Company' })
+  const user = userEvent.setup()
+  await screen.findByText('2026-0001')
+  const list = expect.objectContaining({
+    params: expect.objectContaining({ sort: 'issued', order: 'desc' }),
+  })
+  expect(api.get).toHaveBeenCalledWith('/api/user/self/invoices', list)
+
+  await user.click(screen.getByRole('button', { name: 'Amount' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Asc' }))
+
+  expect(api.get).toHaveBeenCalledWith(
+    '/api/user/self/invoices',
+    expect.objectContaining({
+      params: expect.objectContaining({ sort: 'amount', order: 'asc' }),
+    })
+  )
 })

@@ -8026,7 +8026,6 @@
     "Amount, BYN": "Số tiền, BYN",
     "Create invoice": "Tạo hóa đơn",
     "Awaiting payment": "Chờ thanh toán",
-    "Issued {{date}}, valid until {{until}}": "Lập ngày {{date}}, có hiệu lực đến {{until}}",
     "Invoice preview": "Xem trước hóa đơn",
     "Delete invoice № {{number}}?": "Xóa hóa đơn № {{number}}?",
     "It stays in the list marked as deleted, and its number is not used again.": "Hóa đơn vẫn nằm trong danh sách với nhãn đã xóa và số của nó không được dùng lại.",
@@ -8066,6 +8065,11 @@
     "Enter the payment order number": "Nhập số lệnh thanh toán",
     "Enter the payment date": "Nhập ngày thanh toán",
     "Payment for invoice {{number}} received, amount added: {{quota}}": "Đã nhận thanh toán hóa đơn {{number}}, số tiền cộng thêm: {{quota}}",
-    "Confirmed payment of {{amount}} BYN for invoice {{number}}": "Đã xác nhận thanh toán {{amount}} BYN cho hóa đơn {{number}}"
+    "Confirmed payment of {{amount}} BYN for invoice {{number}}": "Đã xác nhận thanh toán {{amount}} BYN cho hóa đơn {{number}}",
+    "Issue date": "Ngày lập",
+    "Valid until": "Có hiệu lực đến",
+    "Invoice paid": "Đã thanh toán",
+    "Paid amount": "Số tiền đã trả",
+    "Paid date": "Ngày trả"
   }
 }

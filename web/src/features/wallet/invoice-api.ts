@@ -20,7 +20,8 @@ import { api } from '@/lib/api'
 
 import type { ApiResponse } from './types'
 
-export const INVOICE_PAGE_SIZE = 5
+export const INVOICE_PAGE_SIZE = 20
+export const ADMIN_INVOICE_PAGE_SIZE = 5
 
 export interface Invoice {
   id: number
@@ -28,15 +29,24 @@ export interface Invoice {
   amount_kopecks: number
   status: 'unpaid' | 'paid' | 'deleted'
   paid_kopecks: number
+  /** YYYY-MM-DD, empty until the payment is confirmed. */
+  payment_date: string
   issued_at: number
   valid_until: number
 }
 
 export async function getInvoices(
-  page: number
+  page: number,
+  sort: string,
+  descending: boolean
 ): Promise<ApiResponse<{ items: Invoice[]; total: number }>> {
   const res = await api.get('/api/user/self/invoices', {
-    params: { p: page, page_size: INVOICE_PAGE_SIZE },
+    params: {
+      p: page,
+      page_size: INVOICE_PAGE_SIZE,
+      sort,
+      order: descending ? 'desc' : 'asc',
+    },
   })
   return res.data
 }
@@ -88,7 +98,7 @@ export async function getAllInvoices(
   number: string
 ): Promise<ApiResponse<{ items: AdminInvoice[]; total: number }>> {
   const res = await api.get('/api/invoice', {
-    params: { p: page, page_size: INVOICE_PAGE_SIZE, number },
+    params: { p: page, page_size: ADMIN_INVOICE_PAGE_SIZE, number },
   })
   return res.data
 }

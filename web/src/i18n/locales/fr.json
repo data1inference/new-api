@@ -8026,7 +8026,6 @@
     "Amount, BYN": "Montant, BYN",
     "Create invoice": "Créer la facture",
     "Awaiting payment": "En attente de paiement",
-    "Issued {{date}}, valid until {{until}}": "Émise le {{date}}, valable jusqu’au {{until}}",
     "Invoice preview": "Aperçu de la facture",
     "Delete invoice № {{number}}?": "Supprimer la facture № {{number}} ?",
     "It stays in the list marked as deleted, and its number is not used again.": "Elle reste dans la liste, marquée comme supprimée, et son numéro ne sera pas réutilisé.",
@@ -8066,6 +8065,11 @@
     "Enter the payment order number": "Saisissez le numéro de l’ordre de paiement",
     "Enter the payment date": "Saisissez la date du paiement",
     "Payment for invoice {{number}} received, amount added: {{quota}}": "Paiement de la facture {{number}} reçu, montant ajouté : {{quota}}",
-    "Confirmed payment of {{amount}} BYN for invoice {{number}}": "Paiement de {{amount}} BYN confirmé pour la facture {{number}}"
+    "Confirmed payment of {{amount}} BYN for invoice {{number}}": "Paiement de {{amount}} BYN confirmé pour la facture {{number}}",
+    "Issue date": "Date d’émission",
+    "Valid until": "Valable jusqu’au",
+    "Invoice paid": "Payée",
+    "Paid amount": "Montant payé",
+    "Paid date": "Date de paiement"
   }
 }

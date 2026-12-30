@@ -2,6 +2,7 @@ package controller
 
 import (
 	"bytes"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -143,7 +144,7 @@ func testInvoiceLifecycle(t *testing.T, dialect string, driver gorm.Dialector) {
 	require.ErrorIs(t, err, assert.AnError)
 	require.True(t, succeeded(call(CreateSelfInvoice, owner, 0, `{"amount":"50"}`)))
 
-	invoices, total, err := model.ListInvoices(owner, &common.PageInfo{Page: 1, PageSize: 10})
+	invoices, total, err := model.ListInvoices(owner, "", false, &common.PageInfo{Page: 1, PageSize: 10})
 	require.NoError(t, err)
 	require.EqualValues(t, 2, total)
 	assert.Equal(t, strconv.Itoa(year)+"-0002", invoices[0].Number)
@@ -204,7 +205,7 @@ func testInvoiceLifecycle(t *testing.T, dialect string, driver gorm.Dialector) {
 	assert.False(t, succeeded(call(DeleteSelfInvoice, owner, first.Id, "")), "a paid invoice stays")
 
 	// One payment order cannot pay a second invoice, and nothing changes.
-	invoices, _, err = model.ListInvoices(owner, &common.PageInfo{Page: 1, PageSize: 10})
+	invoices, _, err = model.ListInvoices(owner, "", false, &common.PageInfo{Page: 1, PageSize: 10})
 	require.NoError(t, err)
 	require.ErrorIs(t, confirm(invoices[0].Id, "17"), model.ErrInvoicePayment)
 	assert.Equal(t, before+int(49.5*common.QuotaPerUnit), balance())
@@ -215,6 +216,24 @@ func testInvoiceLifecycle(t *testing.T, dialect string, driver gorm.Dialector) {
 	require.EqualValues(t, 1, count)
 	assert.Equal(t, model.InvoiceStatusPaid, all[0].Status)
 	assert.Equal(t, "100582333", all[0].BuyerTaxId)
+
+	// Sorting covers every page, and an unknown name falls back to the date.
+	first3 := func(sort string, ascending bool) []string {
+		rows, _, err := model.ListInvoices(owner, sort, ascending, &common.PageInfo{Page: 1, PageSize: 3})
+		require.NoError(t, err)
+		return []string{rows[0].Number, rows[1].Number, rows[2].Number}
+	}
+	numbered := func(sequences ...int) (numbers []string) {
+		for _, sequence := range sequences {
+			numbers = append(numbers, fmt.Sprintf("%d-%04d", year, sequence))
+		}
+		return numbers
+	}
+	assert.Equal(t, numbered(1, 2, 3), first3("number", true))
+	assert.Equal(t, numbered(6, 5, 4), first3("number", false))
+	assert.Equal(t, numbered(6, 5, 4), first3("pdf; drop table", false))
+	// 50 BYN five times and 50.50 BYN once.
+	assert.Equal(t, numbered(1, 6, 5), first3("amount", false))
 
 	// The endpoint credits nothing without a verification proof.
 	unverified := call(ConfirmInvoicePayment, other, invoices[1].Id, `{"amount":"50","payment_order":"19","payment_date":"2026-12-30"}`)
