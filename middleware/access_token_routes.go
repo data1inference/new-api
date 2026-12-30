@@ -158,6 +158,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 
 	// router/api-router.go: /api/price_rate. Prices change only from a signed-in
 	// session, never with an access token.
+	"GET /api/invoice":                         accessTokenSessionRule,
+	"POST /api/invoice/:id/payment":            accessTokenSessionRule,
 	"GET /api/price_rate":                      accessTokenScopeRule("option:read"),
 	"PUT /api/price_rate":                      accessTokenSessionRule,
 	"POST /api/price_rate/check":               accessTokenSessionRule,

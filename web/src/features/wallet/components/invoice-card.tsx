@@ -44,11 +44,12 @@ import {
   deleteInvoice,
   getInvoicePdf,
   getInvoices,
+  parseKopecks,
 } from '../invoice-api'
 
 const invoicesQueryKey = ['invoices', 'self'] as const
-const MIN_AMOUNT = 50
-const MAX_AMOUNT = 1_000_000
+const MIN_KOPECKS = 50 * 100
+const MAX_KOPECKS = 10_000 * 100
 
 export function InvoiceCard() {
   const { t, i18n } = useTranslation()
@@ -75,11 +76,8 @@ export function InvoiceCard() {
   const pages = Math.ceil(total / INVOICE_PAGE_SIZE)
   const hasDetails = Boolean(entity.data?.data)
 
-  const value = Number(amount.trim().replace(',', '.'))
-  const validAmount =
-    /^\d{1,7}([.,]\d{1,2})?$/.test(amount.trim()) &&
-    value >= MIN_AMOUNT &&
-    value <= MAX_AMOUNT
+  const kopecks = parseKopecks(amount)
+  const validAmount = kopecks >= MIN_KOPECKS && kopecks <= MAX_KOPECKS
 
   const create = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -188,7 +186,9 @@ export function InvoiceCard() {
             </Button>
           </div>
           <p className='text-muted-foreground text-xs'>
-            {t('Minimum 50 BYN. The invoice is issued in Russian.')}
+            {t(
+              'From 50 BYN. Up to 5 invoices and 10,000 BYN in 24 hours. Invoices are issued in Russian.'
+            )}
           </p>
         </form>
       )}
@@ -197,8 +197,15 @@ export function InvoiceCard() {
         <ul className='divide-y rounded-lg border'>
           {items.map((invoice) => {
             const deleted = invoice.status === 'deleted'
+            const paid = invoice.status === 'paid'
             let status = t('Awaiting payment')
-            if (deleted) {
+            if (paid) {
+              status = t('Paid {{amount}} BYN', {
+                amount: (invoice.paid_kopecks / 100).toLocaleString(locale, {
+                  minimumFractionDigits: 2,
+                }),
+              })
+            } else if (deleted) {
               status = t('Deleted')
             } else if (invoice.valid_until * 1000 < openedAt) {
               status = t('Not paid in time')
@@ -248,15 +255,17 @@ export function InvoiceCard() {
                     >
                       <Download />
                     </Button>
-                    <Button
-                      variant='ghost'
-                      size='icon'
-                      aria-label={t('Delete')}
-                      title={t('Delete')}
-                      onClick={() => setToDelete(invoice)}
-                    >
-                      <Trash2 />
-                    </Button>
+                    {!paid && (
+                      <Button
+                        variant='ghost'
+                        size='icon'
+                        aria-label={t('Delete')}
+                        title={t('Delete')}
+                        onClick={() => setToDelete(invoice)}
+                      >
+                        <Trash2 />
+                      </Button>
+                    )}
                   </div>
                 )}
               </li>

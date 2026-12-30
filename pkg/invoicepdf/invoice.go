@@ -215,7 +215,7 @@ func Render(invoice Invoice) ([]byte, error) {
 	p.y += 40
 	p.party("Заказчик", invoice.Buyer)
 	p.y += 30
-	p.party("Исполнитель", Party{Name: sellerName, Details: []string{"УНП " + sellerUNP, sellerAddress, "", sellerBank, sellerContact}})
+	p.party("Исполнитель", Party{Name: sellerName, Details: []string{"УНП " + sellerUNP, sellerAddress, sellerContact, "", sellerBank}})
 
 	p.room(390)
 	p.y += 14

@@ -6,6 +6,9 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/logger"
+
+	"github.com/shopspring/decimal"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -13,15 +16,17 @@ import (
 
 const (
 	InvoiceStatusUnpaid  = "unpaid"
+	InvoiceStatusPaid    = "paid"
 	InvoiceStatusDeleted = "deleted"
 
 	InvoiceMinKopecks = 50 * 100
-	InvoiceMaxKopecks = 1_000_000 * 100
+	InvoiceMaxKopecks = 10_000 * 100
 
 	// InvoiceValidDays is how long after issue an invoice can be paid.
 	InvoiceValidDays = 10
-	// Numbers are never reused, so one account may not take them without bound.
-	invoicesPerDay = 10
+	// What one account may issue within 24 hours, deleted invoices excluded.
+	// Their total is limited by InvoiceMaxKopecks, so no single one exceeds it.
+	invoicesPerDay = 5
 )
 
 // InvoiceLocation is the time zone of invoice dates and yearly numbering.
@@ -30,7 +35,11 @@ var InvoiceLocation = time.FixedZone("Europe/Minsk", 3*60*60)
 var (
 	ErrInvoiceNotFound   error = common.NewMessage("Invoice not found")
 	ErrInvoiceNoDetails  error = common.NewMessage("Save the company details in your profile first")
-	ErrInvoiceDailyLimit error = common.NewMessage("Too many invoices today. Try again tomorrow.")
+	ErrInvoiceDailyLimit error = common.NewMessage("You can create up to 5 invoices in 24 hours")
+	ErrInvoiceDailyTotal error = common.NewMessage("Invoices created within 24 hours cannot exceed 10,000 BYN")
+	ErrInvoicePaid       error = common.NewMessage("This invoice is already marked as paid")
+	ErrInvoicePayment    error = common.NewMessage("This payment order is already recorded for another invoice of the customer")
+	ErrInvoiceNoAccount  error = common.NewMessage("The customer account is deleted. Return the payment by bank.")
 )
 
 // Invoice is an accounting document kept for ten years. It is never removed
@@ -47,6 +56,12 @@ type Invoice struct {
 	IssuedAt      int64  `json:"issued_at" gorm:"type:bigint"`
 	ValidUntil    int64  `json:"valid_until" gorm:"type:bigint"`
 	DeletedTime   int64  `json:"-" gorm:"type:bigint"`
+	// Set when an administrator confirms that the money arrived.
+	PaidAt       int64  `json:"-" gorm:"type:bigint"`
+	PaidKopecks  int64  `json:"paid_kopecks" gorm:"type:bigint"`
+	PaymentOrder string `json:"-" gorm:"type:varchar(50)"`
+	PaymentDate  string `json:"-" gorm:"type:varchar(10)"`
+	ConfirmedBy  int    `json:"-"`
 	// Buyer is the copy of the company details taken at issue, as JSON. Later
 	// edits of the profile must not change an issued document.
 	Buyer string `json:"-" gorm:"type:text"`
@@ -88,12 +103,19 @@ func CreateInvoice(userID int, amountKopecks int64, now time.Time, render func(*
 		if err != nil {
 			return err
 		}
-		var today int64
-		if err := tx.Model(&Invoice{}).Where("user_id = ? AND issued_at > ?", userID, issued.Add(-24*time.Hour).Unix()).Count(&today).Error; err != nil {
+		var recent []int64
+		if err := tx.Model(&Invoice{}).Where("user_id = ? AND status <> ? AND issued_at > ?", userID, InvoiceStatusDeleted, issued.Add(-24*time.Hour).Unix()).Pluck("amount_kopecks", &recent).Error; err != nil {
 			return err
 		}
-		if today >= invoicesPerDay {
+		if len(recent) >= invoicesPerDay {
 			return ErrInvoiceDailyLimit
+		}
+		total := amountKopecks
+		for _, amount := range recent {
+			total += amount
+		}
+		if total > InvoiceMaxKopecks {
+			return ErrInvoiceDailyTotal
 		}
 		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&InvoiceCounter{Year: year}).Error; err != nil {
 			return err
@@ -164,4 +186,114 @@ func DeleteInvoice(userID, id int) (string, error) {
 		return tx.Model(&invoice).Updates(map[string]any{"status": InvoiceStatusDeleted, "deleted_time": common.GetTimestamp()}).Error
 	})
 	return invoice.Number, err
+}
+
+// AdminInvoice is an invoice as the administrator who confirms payments sees it.
+type AdminInvoice struct {
+	Id            int    `json:"id"`
+	UserId        int    `json:"user_id"`
+	Number        string `json:"number"`
+	AmountKopecks int64  `json:"amount_kopecks"`
+	PaidKopecks   int64  `json:"paid_kopecks"`
+	Status        string `json:"status"`
+	IssuedAt      int64  `json:"issued_at"`
+	PaymentOrder  string `json:"payment_order"`
+	PaymentDate   string `json:"payment_date"`
+	BuyerName     string `json:"buyer_name"`
+	BuyerTaxId    string `json:"buyer_tax_id"`
+}
+
+// ListAllInvoices returns the invoices of every account, newest first, or the
+// one with the given number.
+func ListAllInvoices(number string, pageInfo *common.PageInfo) ([]AdminInvoice, int64, error) {
+	query := DB.Model(&Invoice{})
+	if number != "" {
+		query = query.Where("number = ?", number)
+	}
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var invoices []Invoice
+	if err := query.Omit("pdf").Order("id desc").Limit(pageInfo.GetPageSize()).Offset(pageInfo.GetStartIdx()).Find(&invoices).Error; err != nil {
+		return nil, 0, err
+	}
+	rows := make([]AdminInvoice, 0, len(invoices))
+	for _, invoice := range invoices {
+		var buyer LegalEntity
+		if err := common.UnmarshalJsonStr(invoice.Buyer, &buyer); err != nil {
+			return nil, 0, err
+		}
+		rows = append(rows, AdminInvoice{
+			Id: invoice.Id, UserId: invoice.UserId, Number: invoice.Number,
+			AmountKopecks: invoice.AmountKopecks, PaidKopecks: invoice.PaidKopecks,
+			Status: invoice.Status, IssuedAt: invoice.IssuedAt,
+			PaymentOrder: invoice.PaymentOrder, PaymentDate: invoice.PaymentDate,
+			BuyerName: buyer.Name, BuyerTaxId: buyer.TaxId,
+		})
+	}
+	return rows, total, nil
+}
+
+// InvoicePayment is what the bank statement says about the money received.
+type InvoicePayment struct {
+	Kopecks int64
+	Order   string
+	Date    string // YYYY-MM-DD
+}
+
+// ConfirmInvoicePayment marks an invoice paid and credits the received amount
+// to the balance, once. A deleted or expired invoice can still be paid.
+func ConfirmInvoicePayment(id int, payment InvoicePayment, adminID int, callerIp string) (*Invoice, error) {
+	// Balances and prices are in BYN, so one ruble is one unit of quota.
+	quota, err := common.WalletQuotaFromDecimalStrict(decimal.New(payment.Kopecks, -2).Mul(decimal.NewFromFloat(common.QuotaPerUnit)))
+	if err != nil || quota <= 0 {
+		return nil, ErrInvalidTopUpQuota
+	}
+	var invoice Invoice
+	err = DB.Transaction(func(tx *gorm.DB) error {
+		// The first read takes a lock, so the later ones see what a concurrent
+		// confirmation has committed.
+		err := lockForUpdate(tx).Omit("pdf", "buyer").First(&invoice, id).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrInvoiceNotFound
+		}
+		if err != nil {
+			return err
+		}
+		// Locking the user keeps two confirmations from sharing a payment order.
+		var user User
+		err = lockForUpdate(tx).Select("id").First(&user, invoice.UserId).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrInvoiceNoAccount
+		}
+		if err != nil {
+			return err
+		}
+		// The status condition lets only one request mark the invoice.
+		result := tx.Model(&Invoice{}).Where("id = ? AND status <> ?", id, InvoiceStatusPaid).Updates(map[string]any{
+			"status": InvoiceStatusPaid, "paid_at": common.GetTimestamp(), "paid_kopecks": payment.Kopecks,
+			"payment_order": payment.Order, "payment_date": payment.Date, "confirmed_by": adminID,
+		})
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected != 1 {
+			return ErrInvoicePaid
+		}
+		var same int64
+		if err := tx.Model(&Invoice{}).Where("user_id = ? AND payment_order = ? AND payment_date = ? AND id <> ?", invoice.UserId, payment.Order, payment.Date, id).Count(&same).Error; err != nil {
+			return err
+		}
+		if same > 0 {
+			return ErrInvoicePayment
+		}
+		return creditTopUpQuota(tx, invoice.UserId, quota, nil)
+	})
+	if err != nil {
+		return nil, err
+	}
+	syncCreditUserQuotaCache(invoice.UserId, quota, common.LogText("invoice payment"))
+	RecordTopupLog(invoice.UserId, common.NewMessage("Payment for invoice {{number}} received, amount added: {{quota}}", map[string]any{"number": invoice.Number, "quota": logger.FormatQuota(quota)}), callerIp, "bank_transfer", "admin")
+	return &invoice, nil
 }

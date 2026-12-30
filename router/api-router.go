@@ -354,6 +354,13 @@ func SetApiRouter(router *gin.Engine) {
 		logRoute.GET("/self/export", middleware.UserAuth(), controller.ExportUserLogs)
 		logRoute.GET("/self/search", middleware.UserAuth(), middleware.SearchRateLimit(), controller.SearchUserLogs)
 
+		invoiceRoute := apiRouter.Group("/invoice")
+		invoiceRoute.Use(middleware.DisableCache(), middleware.RootAuth())
+		{
+			invoiceRoute.GET("", controller.GetAllInvoices)
+			invoiceRoute.POST("/:id/payment", controller.ConfirmInvoicePayment)
+		}
+
 		priceRateRoute := apiRouter.Group("/price_rate")
 		priceRateRoute.Use(middleware.RootAuth())
 		{

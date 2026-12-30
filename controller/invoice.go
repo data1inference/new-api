@@ -1,16 +1,22 @@
 package controller
 
 import (
+	"fmt"
 	"mime"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/invoicepdf"
+	"github.com/QuantumNous/new-api/service"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/text/language"
@@ -20,6 +26,18 @@ import (
 // Rubles with up to two decimals, written with a dot or a comma.
 var invoiceAmountPattern = regexp.MustCompile(`^([0-9]{1,7})(?:[.,]([0-9]{1,2}))?$`)
 
+// parseKopecks reads an amount in rubles and returns 0 when it is not one.
+func parseKopecks(amount string) int64 {
+	parts := invoiceAmountPattern.FindStringSubmatch(strings.TrimSpace(amount))
+	if parts == nil {
+		return 0
+	}
+	// The pattern bounds both numbers, so parsing cannot fail.
+	rubles, _ := strconv.ParseInt(parts[1], 10, 64)
+	fraction, _ := strconv.ParseInt((parts[2] + "00")[:2], 10, 64)
+	return rubles*100 + fraction
+}
+
 func CreateSelfInvoice(c *gin.Context) {
 	var request struct {
 		Amount string `json:"amount"`
@@ -28,16 +46,9 @@ func CreateSelfInvoice(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	parts := invoiceAmountPattern.FindStringSubmatch(strings.TrimSpace(request.Amount))
-	var kopecks int64
-	if parts != nil {
-		// The pattern bounds both numbers, so parsing cannot fail.
-		rubles, _ := strconv.ParseInt(parts[1], 10, 64)
-		fraction, _ := strconv.ParseInt((parts[2] + "00")[:2], 10, 64)
-		kopecks = rubles*100 + fraction
-	}
+	kopecks := parseKopecks(request.Amount)
 	if kopecks < model.InvoiceMinKopecks || kopecks > model.InvoiceMaxKopecks {
-		common.ApiErrorT(c, "Enter an amount from 50 to 1,000,000 BYN")
+		common.ApiErrorT(c, "Enter an amount from 50 to 10,000 BYN")
 		return
 	}
 	userID := c.GetInt("id")
@@ -65,6 +76,11 @@ func renderInvoice(invoice *model.Invoice, entity *model.LegalEntity) ([]byte, e
 	details := []string{"УНП " + entity.TaxId, address(entity.LegalAddress)}
 	if !entity.PostalAsLegal {
 		details = append(details, "Почтовый адрес: "+address(entity.PostalAddress))
+	}
+	// Contacts follow the address, apart from the bank details.
+	contacts := slices.DeleteFunc([]string{entity.Email, entity.Phone}, func(value string) bool { return value == "" })
+	if len(contacts) > 0 {
+		details = append(details, strings.Join(contacts, ", "))
 	}
 	details = append(details, "", "Р/с "+entity.BankAccount+" в "+entity.BankName+", БИК "+entity.BankBic)
 	return invoicepdf.Render(invoicepdf.Invoice{
@@ -117,5 +133,65 @@ func DeleteSelfInvoice(c *gin.Context) {
 		return
 	}
 	recordUserSecurityAudit(c, userID, "user.invoice_delete", map[string]any{"number": number})
+	common.ApiSuccess(c, nil)
+}
+
+func GetAllInvoices(c *gin.Context) {
+	pageInfo := common.GetPageQuery(c)
+	invoices, total, err := model.ListAllInvoices(strings.TrimSpace(c.Query("number")), pageInfo)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	pageInfo.SetTotal(int(total))
+	pageInfo.SetItems(invoices)
+	common.ApiSuccess(c, pageInfo)
+}
+
+// ConfirmInvoicePayment credits a bank payment. It moves money, so it needs a
+// fresh two-factor or Passkey proof bound to exactly these details.
+func ConfirmInvoicePayment(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	var request struct {
+		Amount       string `json:"amount"`
+		PaymentOrder string `json:"payment_order"`
+		PaymentDate  string `json:"payment_date"`
+	}
+	if err != nil || common.DecodeJson(http.MaxBytesReader(c.Writer, c.Request.Body, 1<<10), &request) != nil {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	payment := model.InvoicePayment{Kopecks: parseKopecks(request.Amount), Order: strings.TrimSpace(request.PaymentOrder), Date: request.PaymentDate}
+	if payment.Kopecks <= 0 || payment.Kopecks > model.InvoiceMaxKopecks {
+		common.ApiErrorT(c, "Enter the amount received, up to 10,000 BYN")
+		return
+	}
+	if payment.Order == "" || utf8.RuneCountInString(payment.Order) > 50 || strings.IndexFunc(payment.Order, unicode.IsControl) >= 0 {
+		common.ApiErrorT(c, "Enter the payment order number")
+		return
+	}
+	date, err := time.ParseInLocation(time.DateOnly, payment.Date, model.InvoiceLocation)
+	if err != nil || date.After(time.Now()) {
+		common.ApiErrorT(c, "Enter the payment date")
+		return
+	}
+	proofContext := service.InvoicePaymentContext{InvoiceID: id, AmountKopecks: payment.Kopecks, PaymentOrder: payment.Order, PaymentDate: payment.Date}
+	payload, err := common.Marshal(proofContext)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	authorization := middleware.RequireSecurityProof(c, service.VerificationOperation{Scope: service.VerificationScopeInvoicePaymentConfirm, Context: payload})
+	if authorization == nil {
+		return
+	}
+	invoice, err := model.ConfirmInvoicePayment(id, payment, c.GetInt("id"), c.ClientIP())
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	recordManageAuditFor(c, invoice.UserId, "invoice.payment_confirm", map[string]any{
+		"number": invoice.Number, "amount": fmt.Sprintf("%.2f", float64(payment.Kopecks)/100), "verification_method": authorization.Method,
+	})
 	common.ApiSuccess(c, nil)
 }

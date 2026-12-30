@@ -112,7 +112,7 @@ func testInvoiceLifecycle(t *testing.T, dialect string, driver gorm.Dialector) {
 		return reply.Success
 	}
 
-	for _, amount := range []string{"49.99", "1000000.01", "-50", "50.001", "1e3", ""} {
+	for _, amount := range []string{"49.99", "10000.01", "-50", "50.001", "1e3", ""} {
 		assert.False(t, succeeded(call(CreateSelfInvoice, owner, 0, `{"amount":"`+amount+`"}`)), amount)
 	}
 	assert.False(t, succeeded(call(CreateSelfInvoice, 999, 0, `{"amount":"50"}`)), "no company details")
@@ -149,11 +149,16 @@ func testInvoiceLifecycle(t *testing.T, dialect string, driver gorm.Dialector) {
 	assert.Equal(t, strconv.Itoa(year)+"-0002", invoices[0].Number)
 	assert.Equal(t, model.InvoiceStatusDeleted, invoices[1].Status)
 
-	// Parallel requests get different numbers and respect the daily limit of 10.
+	// Deleted invoices do not count towards the limits of 24 hours: one of 50 BYN
+	// is left, so 9950 BYN more fits and a kopeck above it does not.
+	_, err = model.CreateInvoice(owner, 995001, time.Now(), renderInvoice)
+	require.ErrorIs(t, err, model.ErrInvoiceDailyTotal)
+
+	// Parallel requests get different numbers and respect the limit of 5.
 	var wait sync.WaitGroup
 	var mutex sync.Mutex
 	numbers := map[string]bool{}
-	for range 12 {
+	for range 8 {
 		wait.Go(func() {
 			invoice, err := model.CreateInvoice(owner, 5000, time.Now(), renderInvoice)
 			if err != nil {
@@ -166,13 +171,60 @@ func testInvoiceLifecycle(t *testing.T, dialect string, driver gorm.Dialector) {
 		})
 	}
 	wait.Wait()
-	assert.Len(t, numbers, 8)
-	assert.True(t, numbers[strconv.Itoa(year)+"-0010"])
+	assert.Len(t, numbers, 4)
+	assert.True(t, numbers[strconv.Itoa(year)+"-0006"])
+
+	balance := func() int {
+		var user model.User
+		require.NoError(t, db.Select("quota").First(&user, owner).Error)
+		return user.Quota
+	}
+	before := balance()
+	confirm := func(id int, order string) error {
+		_, err := model.ConfirmInvoicePayment(id, model.InvoicePayment{Kopecks: 4950, Order: order, Date: "2026-12-30"}, other, "")
+		return err
+	}
+	// A deleted invoice can still be paid, and only once, however many try.
+	paid := 0
+	for range 4 {
+		wait.Go(func() {
+			err := confirm(first.Id, "17")
+			if err != nil {
+				assert.ErrorIs(t, err, model.ErrInvoicePaid)
+				return
+			}
+			mutex.Lock()
+			defer mutex.Unlock()
+			paid++
+		})
+	}
+	wait.Wait()
+	assert.Equal(t, 1, paid)
+	assert.Equal(t, before+int(49.5*common.QuotaPerUnit), balance())
+	assert.False(t, succeeded(call(DeleteSelfInvoice, owner, first.Id, "")), "a paid invoice stays")
+
+	// One payment order cannot pay a second invoice, and nothing changes.
+	invoices, _, err = model.ListInvoices(owner, &common.PageInfo{Page: 1, PageSize: 10})
+	require.NoError(t, err)
+	require.ErrorIs(t, confirm(invoices[0].Id, "17"), model.ErrInvoicePayment)
+	assert.Equal(t, before+int(49.5*common.QuotaPerUnit), balance())
+	require.NoError(t, confirm(invoices[0].Id, "18"))
+
+	all, count, err := model.ListAllInvoices(strconv.Itoa(year)+"-0001", &common.PageInfo{Page: 1, PageSize: 10})
+	require.NoError(t, err)
+	require.EqualValues(t, 1, count)
+	assert.Equal(t, model.InvoiceStatusPaid, all[0].Status)
+	assert.Equal(t, "100582333", all[0].BuyerTaxId)
+
+	// The endpoint credits nothing without a verification proof.
+	unverified := call(ConfirmInvoicePayment, other, invoices[1].Id, `{"amount":"50","payment_order":"19","payment_date":"2026-12-30"}`)
+	assert.False(t, succeeded(unverified))
 
 	// Accounting documents outlive the account.
 	_, err = model.HardDeleteUserById(owner)
 	require.NoError(t, err)
+	require.ErrorIs(t, confirm(invoices[1].Id, "20"), model.ErrInvoiceNoAccount)
 	var kept int64
 	require.NoError(t, db.Model(&model.Invoice{}).Where("user_id = ?", owner).Count(&kept).Error)
-	assert.EqualValues(t, 10, kept)
+	assert.EqualValues(t, 6, kept)
 }
