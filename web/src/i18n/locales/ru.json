@@ -8092,6 +8092,12 @@
     "Verify to complete the order": "Подтвердите завершение заказа",
     "Use Passkey or 2FA. Order {{order}} will be credited to the balance.": "Используйте Passkey или 2FA. Заказ {{order}} будет зачислен на баланс.",
     "Verify to change the balance": "Подтвердите изменение баланса",
-    "Use Passkey or 2FA. {{change}}": "Используйте Passkey или 2FA. {{change}}"
+    "Use Passkey or 2FA. {{change}}": "Используйте Passkey или 2FA. {{change}}",
+    "User type": "Тип клиента",
+    "Business": "Бизнес",
+    "Private": "Частный",
+    "Company": "Компания",
+    "UNP": "УНП",
+    "Filter by user, email, company or UNP...": "Имя, компания или УНП..."
   }
 }

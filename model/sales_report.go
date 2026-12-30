@@ -48,13 +48,20 @@ func isSalesTestUser(username string) bool {
 
 // businessCustomers returns the company name and UNP of every account that
 // holds company details or has had an invoice. All other accounts are private.
-func businessCustomers() (map[int][2]string, error) {
+// Without ids it covers every account.
+func businessCustomers(ids ...int) (map[int][2]string, error) {
+	of := func() *gorm.DB {
+		if len(ids) == 0 {
+			return DB
+		}
+		return DB.Where("user_id IN ?", ids)
+	}
 	var invoices []Invoice
-	if err := DB.Select("user_id", "customer_name", "customer_tax_id").Order("id").Find(&invoices).Error; err != nil {
+	if err := of().Select("user_id", "customer_name", "customer_tax_id").Order("id").Find(&invoices).Error; err != nil {
 		return nil, err
 	}
 	var entities []LegalEntity
-	if err := DB.Select("user_id", "name", "tax_id").Find(&entities).Error; err != nil {
+	if err := of().Select("user_id", "name", "tax_id").Find(&entities).Error; err != nil {
 		return nil, err
 	}
 	business := make(map[int][2]string, len(invoices)+len(entities))

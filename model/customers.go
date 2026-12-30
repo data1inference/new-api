@@ -126,7 +126,7 @@ func (invoice *Invoice) setCustomer(buyer *LegalEntity) {
 // fillInvoiceCustomers completes invoices issued before those columns existed.
 func fillInvoiceCustomers() error {
 	var invoices []Invoice
-	if err := DB.Select("id", "buyer").Where("customer_key IS NULL OR customer_key = ?", "").Find(&invoices).Error; err != nil {
+	if err := DB.Select("id", "buyer").Where("(customer_key IS NULL OR customer_key = ?) AND buyer <> ?", "", "").Find(&invoices).Error; err != nil {
 		return err
 	}
 	for _, invoice := range invoices {
@@ -142,6 +142,66 @@ func fillInvoiceCustomers() error {
 		}
 	}
 	return nil
+}
+
+const (
+	CustomerTypePrivate  = "private"
+	CustomerTypeBusiness = "business"
+)
+
+// FillUserCustomers sets the customer type and company of ordinary accounts for
+// the administrator's user list.
+func FillUserCustomers(users []*User) error {
+	ids := make([]int, 0, len(users))
+	for _, user := range users {
+		if user.Role == common.RoleCommonUser {
+			ids = append(ids, user.Id)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	if err := fillInvoiceCustomers(); err != nil {
+		return err
+	}
+	business, err := businessCustomers(ids...)
+	if err != nil {
+		return err
+	}
+	for _, user := range users {
+		if user.Role != common.RoleCommonUser {
+			continue
+		}
+		user.CustomerType = CustomerTypePrivate
+		if company, ok := business[user.Id]; ok {
+			user.CustomerType = CustomerTypeBusiness
+			user.Company, user.CompanyTaxId = shortLegalName(company[0]), company[1]
+		}
+	}
+	return nil
+}
+
+// userIDsByCompany finds the accounts whose company name or UNP contains the
+// keyword. Matching happens here because SQLite cannot lower-case Cyrillic.
+func userIDsByCompany(keyword string) ([]int, error) {
+	keyword = strings.ToLower(strings.TrimSpace(keyword))
+	if keyword == "" {
+		return nil, nil
+	}
+	if err := fillInvoiceCustomers(); err != nil {
+		return nil, err
+	}
+	business, err := businessCustomers()
+	if err != nil {
+		return nil, err
+	}
+	var ids []int
+	for id, company := range business {
+		if strings.Contains(strings.ToLower(company[0]), keyword) || strings.Contains(strings.ToLower(company[1]), keyword) {
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
 }
 
 // AdminInvoice is an invoice as the administrator who confirms payments sees it.

@@ -380,12 +380,28 @@ func GetAllUsers(c *gin.Context) {
 		return
 	}
 
+	if err := fillListedCustomers(c, users); err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	pageInfo.SetTotal(int(total))
 	hideLegalHolds(c, users...)
 	pageInfo.SetItems(users)
 
 	common.ApiSuccess(c, pageInfo)
 	return
+}
+
+// fillListedCustomers adds the company only to accounts whose details the
+// administrator may read, as GetUserLegalEntity does.
+func fillListedCustomers(c *gin.Context, users []*model.User) error {
+	visible := make([]*model.User, 0, len(users))
+	for _, user := range users {
+		if canManageTargetRole(c.GetInt("role"), user.Role) {
+			visible = append(visible, user)
+		}
+	}
+	return model.FillUserCustomers(visible)
 }
 
 func SearchUsers(c *gin.Context) {
@@ -411,6 +427,10 @@ func SearchUsers(c *gin.Context) {
 		return
 	}
 
+	if err := fillListedCustomers(c, users); err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	pageInfo.SetTotal(int(total))
 	hideLegalHolds(c, users...)
 	pageInfo.SetItems(users)

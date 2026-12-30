@@ -8092,6 +8092,12 @@
     "Verify to complete the order": "验证以完成订单",
     "Use Passkey or 2FA. Order {{order}} will be credited to the balance.": "使用 Passkey 或 2FA。订单 {{order}} 将计入余额。",
     "Verify to change the balance": "验证以更改余额",
-    "Use Passkey or 2FA. {{change}}": "使用 Passkey 或 2FA。{{change}}"
+    "Use Passkey or 2FA. {{change}}": "使用 Passkey 或 2FA。{{change}}",
+    "User type": "客户类型",
+    "Business": "企业",
+    "Private": "个人",
+    "Company": "公司",
+    "UNP": "UNP",
+    "Filter by user, email, company or UNP...": "按用户、邮箱、公司或 UNP 筛选..."
   }
 }

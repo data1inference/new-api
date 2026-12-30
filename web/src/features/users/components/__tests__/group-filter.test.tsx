@@ -39,7 +39,7 @@ import { UsersTable } from '../users-table'
 
 const clients: QueryClient[] = []
 const premiumSearchUrl =
-  '/api/user/search?keyword=&group=premium&p=1&page_size=20'
+  '/api/user/search?keyword=&group=premium&p=1&page_size=10'
 
 beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
@@ -112,11 +112,11 @@ async function renderUsers(initialEntry = '/users/') {
   return { get, router }
 }
 
-// The User Group column header is a sort menu with the same name; the
+// The Group column header is a sort menu with the same name; the
 // filter chip is the one that opens a dialog.
 function getGroupFilterTrigger() {
   const trigger = screen
-    .getAllByRole('button', { name: /^User Group/ })
+    .getAllByRole('button', { name: /^Group/ })
     .find((button) => button.getAttribute('aria-haspopup') === 'dialog')
   expect(trigger).toBeDefined()
   return trigger as HTMLElement
@@ -126,7 +126,7 @@ it('searches only the selected user group and lists all users again after the fi
   const user = userEvent.setup()
   const { get, router } = await renderUsers()
   expect(get).toHaveBeenCalledWith('/api/user/', {
-    params: { p: 1, page_size: 20 },
+    params: { p: 1, page_size: 10 },
   })
 
   await user.click(getGroupFilterTrigger())
@@ -140,7 +140,7 @@ it('searches only the selected user group and lists all users again after the fi
 
   await waitFor(() =>
     expect(get).toHaveBeenLastCalledWith('/api/user/', {
-      params: { p: 1, page_size: 20 },
+      params: { p: 1, page_size: 10 },
     })
   )
   expect(router.state.location.search).not.toHaveProperty('group')
@@ -162,7 +162,7 @@ it('shows and searches a user group named like a translated unit key verbatim', 
 
   await waitFor(() =>
     expect(get).toHaveBeenLastCalledWith(
-      '/api/user/search?keyword=&group=image&p=1&page_size=20'
+      '/api/user/search?keyword=&group=image&p=1&page_size=10'
     )
   )
   expect(getGroupFilterTrigger()).toHaveTextContent('image')

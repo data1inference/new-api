@@ -8092,6 +8092,12 @@
     "Verify to complete the order": "注文を完了するには認証してください",
     "Use Passkey or 2FA. Order {{order}} will be credited to the balance.": "Passkeyまたは2FAを使用してください。注文 {{order}} が残高に加算されます。",
     "Verify to change the balance": "残高を変更するには認証してください",
-    "Use Passkey or 2FA. {{change}}": "Passkeyまたは2FAを使用してください。{{change}}"
+    "Use Passkey or 2FA. {{change}}": "Passkeyまたは2FAを使用してください。{{change}}",
+    "User type": "顧客タイプ",
+    "Business": "法人",
+    "Private": "個人",
+    "Company": "会社",
+    "UNP": "UNP",
+    "Filter by user, email, company or UNP...": "ユーザー、メール、会社、UNPで絞り込み..."
   }
 }
