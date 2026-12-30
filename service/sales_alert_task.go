@@ -38,6 +38,7 @@ func StartSalesAlertSender() {
 	common.SysLog("sales alerts are on")
 	go func() {
 		for range time.Tick(30 * time.Second) {
+			model.RunSalesReports(time.Now())
 			sender.run(time.Now())
 		}
 	}()
@@ -70,7 +71,7 @@ func (s *salesAlertSender) run(now time.Time) {
 		}
 		subject, body := group[0].Subject, group[0].Body
 		if len(group) > 1 {
-			subject = fmt.Sprintf("Sales alerts: %d events", len(group))
+			subject = fmt.Sprintf("Уведомления отдела продаж: %d", len(group))
 			var summary strings.Builder
 			for _, alert := range group {
 				fmt.Fprintf(&summary, "<p><b>%s</b><br>\n%s</p>\n", html.EscapeString(alert.Subject), alert.Body)
