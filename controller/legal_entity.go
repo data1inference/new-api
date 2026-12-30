@@ -60,7 +60,8 @@ func UpdateSelfLegalEntity(c *gin.Context) {
 		return
 	}
 	entity.UserId = c.GetInt("id")
-	if err := model.SaveLegalEntity(&entity); err != nil {
+	previous, err := model.SaveLegalEntity(&entity)
+	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
@@ -69,10 +70,12 @@ func UpdateSelfLegalEntity(c *gin.Context) {
 	defer cancel()
 	// The record says who changed the details and when, not what they are.
 	recordUserSecurityAudit(c, entity.UserId, "user.legal_entity_save", nil)
+	warning := registryWarning(ctx, &entity)
+	model.AlertLegalEntitySaved(previous, &entity, warning)
 	common.ApiSuccess(c, struct {
 		model.LegalEntity
 		RegistryWarning string `json:"registry_warning,omitempty"`
-	}{entity, registryWarning(ctx, &entity)})
+	}{entity, warning})
 }
 
 func DeleteSelfLegalEntity(c *gin.Context) {

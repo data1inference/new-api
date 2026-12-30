@@ -75,10 +75,30 @@ func alertNewCustomer(user *User) {
 		[2]string{"User name", user.Username}, [2]string{"User ID", fmt.Sprint(user.Id)})
 }
 
-func alertNewBusinessCustomer(entity *LegalEntity) {
+// registryNotes puts a warning of the tax register into words for sales.
+var registryNotes = map[string]string{
+	"inactive":  "this UNP is not active",
+	"not_found": "this UNP was not found",
+}
+
+// AlertLegalEntitySaved reports a new business customer, or a change of the
+// company name or UNP. previous is nil for the first details of an account and
+// registryWarning is "inactive", "not_found" or empty.
+func AlertLegalEntitySaved(previous, entity *LegalEntity, registryWarning string) {
+	if previous != nil && previous.Name == entity.Name && previous.TaxId == entity.TaxId {
+		return
+	}
+	event := "New business customer registered"
 	_, lines := alertUser(entity.UserId)
-	queueSalesAlert(fmt.Sprintf("New business customer registered: %s, %s", entity.Name, entity.TaxId),
-		append(lines, [2]string{"Company", entity.Name}, [2]string{"UNP", entity.TaxId})...)
+	lines = append(lines, [2]string{"Company", entity.Name}, [2]string{"UNP", entity.TaxId})
+	if previous != nil {
+		event = "Business customer details changed"
+		lines = append(lines, [2]string{"Previous company", previous.Name}, [2]string{"Previous UNP", previous.TaxId})
+	}
+	if note := registryNotes[registryWarning]; note != "" {
+		lines = append(lines, [2]string{"Tax register", note})
+	}
+	queueSalesAlert(fmt.Sprintf("%s: %s, %s", event, entity.Name, entity.TaxId), lines...)
 }
 
 func alertNewInvoice(invoice *Invoice) {
