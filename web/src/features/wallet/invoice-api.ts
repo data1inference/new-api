@@ -21,7 +21,6 @@ import { api } from '@/lib/api'
 import type { ApiResponse } from './types'
 
 export const INVOICE_PAGE_SIZE = 20
-export const ADMIN_INVOICE_PAGE_SIZE = 5
 
 export interface Invoice {
   id: number
@@ -72,48 +71,6 @@ export async function getInvoicePdf(id: number): Promise<Blob | null> {
     skipBusinessError: true,
   })
   return res.data.type === 'application/pdf' ? res.data : null
-}
-
-export interface AdminInvoice {
-  id: number
-  number: string
-  amount_kopecks: number
-  paid_kopecks: number
-  status: Invoice['status']
-  issued_at: number
-  payment_order: string
-  payment_date: string
-  buyer_name: string
-  buyer_tax_id: string
-}
-
-export interface InvoicePayment {
-  amount: string
-  payment_order: string
-  payment_date: string
-}
-
-export async function getAllInvoices(
-  page: number,
-  number: string
-): Promise<ApiResponse<{ items: AdminInvoice[]; total: number }>> {
-  const res = await api.get('/api/invoice', {
-    params: { p: page, page_size: ADMIN_INVOICE_PAGE_SIZE, number },
-  })
-  return res.data
-}
-
-export async function confirmInvoicePayment(
-  id: number,
-  payment: InvoicePayment,
-  proofToken: string
-): Promise<ApiResponse> {
-  const res = await api.post(`/api/invoice/${id}/payment`, payment, {
-    headers: { 'X-Security-Proof': proofToken },
-    singleUseAuthorization: true,
-    skipErrorHandler: true,
-  })
-  return res.data
 }
 
 /** Kopecks of an amount typed in rubles, or 0 when it is not one. */

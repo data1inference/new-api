@@ -1,8 +1,11 @@
 package controller
 
 import (
+	"archive/zip"
 	"bytes"
+	"encoding/xml"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -77,7 +80,7 @@ func testInvoiceLifecycle(t *testing.T, dialect string, driver gorm.Dialector) {
 	})
 	tables := []any{&model.User{}, &model.LegalEntity{}, &model.Invoice{}, &model.InvoiceCounter{}, &model.AuditLog{},
 		&model.UserAccessToken{}, &model.TwoFABackupCode{}, &model.TwoFA{}, &model.UserSession{}, &model.AuthFlow{},
-		&model.PasskeyCredential{}, &model.Token{}, &model.ExternalIdentityClaim{}, &model.UserOAuthBinding{}, &model.PriceChangeNotice{}}
+		&model.PasskeyCredential{}, &model.Token{}, &model.ExternalIdentityClaim{}, &model.UserOAuthBinding{}, &model.PriceChangeNotice{}, &model.TopUp{}}
 	require.NoError(t, db.Migrator().DropTable(tables...))
 	// Twice: a restart must not fail on the existing schema.
 	require.NoError(t, db.AutoMigrate(tables...))
@@ -211,11 +214,21 @@ func testInvoiceLifecycle(t *testing.T, dialect string, driver gorm.Dialector) {
 	assert.Equal(t, before+int(49.5*common.QuotaPerUnit), balance())
 	require.NoError(t, confirm(invoices[0].Id, "18"))
 
-	all, count, err := model.ListAllInvoices(strconv.Itoa(year)+"-0001", &common.PageInfo{Page: 1, PageSize: 10})
-	require.NoError(t, err)
+	list := func(filter model.InvoiceFilter) ([]model.AdminInvoice, int64, model.InvoiceTotals) {
+		rows, count, totals, err := model.ListAllInvoices(filter, time.Now(), &common.PageInfo{Page: 1, PageSize: 10})
+		require.NoError(t, err)
+		return rows, count, totals
+	}
+	all, count, totals := list(model.InvoiceFilter{Keyword: strconv.Itoa(year) + "-0001"})
 	require.EqualValues(t, 1, count)
 	assert.Equal(t, model.InvoiceStatusPaid, all[0].Status)
-	assert.Equal(t, "100582333", all[0].BuyerTaxId)
+	assert.Equal(t, "100582333", all[0].CustomerTaxId)
+	assert.False(t, all[0].AccountDeleted)
+	assert.Equal(t, model.InvoiceTotals{Customers: 1, Invoices: 1, AmountKopecks: 5050, PaidKopecks: 4950}, totals)
+	_, count, _ = list(model.InvoiceFilter{Keyword: "%"})
+	assert.Zero(t, count, "a wildcard is searched for as text")
+	_, count, _ = list(model.InvoiceFilter{Archive: true})
+	assert.Zero(t, count)
 
 	// Sorting covers every page, and an unknown name falls back to the date.
 	first3 := func(sort string, ascending bool) []string {
@@ -239,10 +252,67 @@ func testInvoiceLifecycle(t *testing.T, dialect string, driver gorm.Dialector) {
 	unverified := call(ConfirmInvoicePayment, other, invoices[1].Id, `{"amount":"50","payment_order":"19","payment_date":"2026-12-30"}`)
 	assert.False(t, succeeded(unverified))
 
+	// Rows made before the customer columns existed are completed on reading,
+	// and the search ignores case in Cyrillic too.
+	var saved model.Invoice
+	require.NoError(t, db.First(&saved, first.Id).Error)
+	require.NoError(t, db.Model(&model.Invoice{}).Where("1 = 1").Updates(map[string]any{"customer_key": nil, "customer_name": nil}).Error)
+	rows, count, _ := list(model.InvoiceFilter{Keyword: strings.ToUpper(saved.CustomerName), Sort: "customer", Ascending: true})
+	require.EqualValues(t, 6, count)
+	assert.Equal(t, saved.CustomerName, rows[0].CustomerName)
+
+	// Without a sign of life for over 30 days the account moves to the archive.
+	// Using the API alone keeps it active.
+	later := time.Now().Add(model.CustomerActiveFor + 48*time.Hour)
+	inArchive := func() int64 {
+		_, count, _, err := model.ListAllInvoices(model.InvoiceFilter{Archive: true}, later, &common.PageInfo{Page: 1, PageSize: 10})
+		require.NoError(t, err)
+		return count
+	}
+	assert.EqualValues(t, 6, inArchive())
+	require.NoError(t, db.Create(&model.Token{UserId: owner, Key: "invoice-activity", AccessedTime: later.Unix()}).Error)
+	assert.Zero(t, inArchive())
+
+	// Private payments exclude business customers and unfinished orders.
+	private := model.User{Username: "private-person", AffCode: "private-person"}
+	require.NoError(t, db.Create(&private).Error)
+	require.NoError(t, db.Create(&[]model.TopUp{
+		{UserId: private.Id, Money: 10.5, TradeNo: "p-1", Status: common.TopUpStatusSuccess, CompleteTime: time.Now().Unix()},
+		{UserId: private.Id, Money: 20, TradeNo: "p-2", Status: common.TopUpStatusPending},
+		{UserId: owner, Money: 30, TradeNo: "p-3", Status: common.TopUpStatusSuccess, CompleteTime: time.Now().Unix()},
+	}).Error)
+	payments, count, sums, err := model.ListPrivatePayments(false, time.Now(), &common.PageInfo{Page: 1, PageSize: 10})
+	require.NoError(t, err)
+	require.EqualValues(t, 1, count)
+	assert.Equal(t, "p-1", payments[0].TradeNo)
+	assert.Equal(t, "private-person", payments[0].Username)
+	assert.Equal(t, model.PrivateTotals{Customers: 1, PaidKopecks: 1050}, sums)
+
+	// Completing an order by hand needs a verification proof.
+	unproven := call(AdminCompleteTopUp, other, 0, `{"trade_no":"p-2"}`)
+	assert.False(t, succeeded(unproven))
+	var pending model.TopUp
+	require.NoError(t, db.Where("trade_no = ?", "p-2").First(&pending).Error)
+	assert.Equal(t, common.TopUpStatusPending, pending.Status)
+
+	export := call(ExportCustomerRecords, other, 0, "")
+	workbook, err := zip.NewReader(bytes.NewReader(export.Body.Bytes()), int64(export.Body.Len()))
+	require.NoError(t, err)
+	for _, name := range []string{"xl/workbook.xml", "xl/worksheets/sheet1.xml", "xl/worksheets/sheet2.xml"} {
+		part, err := workbook.Open(name)
+		require.NoError(t, err)
+		content, err := io.ReadAll(part)
+		require.NoError(t, err)
+		require.NoError(t, xml.Unmarshal(content, new(struct{})), name)
+	}
+
 	// Accounting documents outlive the account.
 	_, err = model.HardDeleteUserById(owner)
 	require.NoError(t, err)
 	require.ErrorIs(t, confirm(invoices[1].Id, "20"), model.ErrInvoiceNoAccount)
+	rows, count, _ = list(model.InvoiceFilter{Archive: true})
+	require.EqualValues(t, 6, count)
+	assert.True(t, rows[0].AccountDeleted)
 	var kept int64
 	require.NoError(t, db.Model(&model.Invoice{}).Where("user_id = ?", owner).Count(&kept).Error)
 	assert.EqualValues(t, 6, kept)

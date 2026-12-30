@@ -65,6 +65,10 @@ type Invoice struct {
 	// Buyer is the copy of the company details taken at issue, as JSON. Later
 	// edits of the profile must not change an issued document.
 	Buyer string `json:"-" gorm:"type:text"`
+	// Copied from Buyer for the administrator's list, see setCustomer.
+	CustomerName  string `json:"-" gorm:"type:varchar(255)"`
+	CustomerKey   string `json:"-" gorm:"type:varchar(255)"`
+	CustomerTaxId string `json:"-" gorm:"type:varchar(32)"`
 	// PDF is the document exactly as issued.
 	PDF []byte `json:"-"`
 }
@@ -135,6 +139,7 @@ func CreateInvoice(userID int, amountKopecks int64, now time.Time, render func(*
 			return err
 		}
 		invoice.Buyer = string(buyer)
+		invoice.setCustomer(&entity)
 		if invoice.PDF, err = render(invoice, &entity); err != nil {
 			return err
 		}
@@ -203,53 +208,6 @@ func DeleteInvoice(userID, id int) (string, error) {
 		return tx.Model(&invoice).Updates(map[string]any{"status": InvoiceStatusDeleted, "deleted_time": common.GetTimestamp()}).Error
 	})
 	return invoice.Number, err
-}
-
-// AdminInvoice is an invoice as the administrator who confirms payments sees it.
-type AdminInvoice struct {
-	Id            int    `json:"id"`
-	UserId        int    `json:"user_id"`
-	Number        string `json:"number"`
-	AmountKopecks int64  `json:"amount_kopecks"`
-	PaidKopecks   int64  `json:"paid_kopecks"`
-	Status        string `json:"status"`
-	IssuedAt      int64  `json:"issued_at"`
-	PaymentOrder  string `json:"payment_order"`
-	PaymentDate   string `json:"payment_date"`
-	BuyerName     string `json:"buyer_name"`
-	BuyerTaxId    string `json:"buyer_tax_id"`
-}
-
-// ListAllInvoices returns the invoices of every account, newest first, or the
-// one with the given number.
-func ListAllInvoices(number string, pageInfo *common.PageInfo) ([]AdminInvoice, int64, error) {
-	query := DB.Model(&Invoice{})
-	if number != "" {
-		query = query.Where("number = ?", number)
-	}
-	var total int64
-	if err := query.Count(&total).Error; err != nil {
-		return nil, 0, err
-	}
-	var invoices []Invoice
-	if err := query.Omit("pdf").Order("id desc").Limit(pageInfo.GetPageSize()).Offset(pageInfo.GetStartIdx()).Find(&invoices).Error; err != nil {
-		return nil, 0, err
-	}
-	rows := make([]AdminInvoice, 0, len(invoices))
-	for _, invoice := range invoices {
-		var buyer LegalEntity
-		if err := common.UnmarshalJsonStr(invoice.Buyer, &buyer); err != nil {
-			return nil, 0, err
-		}
-		rows = append(rows, AdminInvoice{
-			Id: invoice.Id, UserId: invoice.UserId, Number: invoice.Number,
-			AmountKopecks: invoice.AmountKopecks, PaidKopecks: invoice.PaidKopecks,
-			Status: invoice.Status, IssuedAt: invoice.IssuedAt,
-			PaymentOrder: invoice.PaymentOrder, PaymentDate: invoice.PaymentDate,
-			BuyerName: buyer.Name, BuyerTaxId: buyer.TaxId,
-		})
-	}
-	return rows, total, nil
 }
 
 // InvoicePayment is what the bank statement says about the money received.

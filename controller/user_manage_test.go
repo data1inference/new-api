@@ -83,7 +83,33 @@ func setupManageUserTestDB(t *testing.T) *gorm.DB {
 
 func performManageUserRequest(t *testing.T, body string) *httptest.ResponseRecorder {
 	t.Helper()
-	return performVerifiedManageUserRequest(t, body, service.AuthIdentity{UserID: 9999}, "")
+	identity, proof := quotaProof(t, body)
+	return performVerifiedManageUserRequest(t, body, identity, proof)
+}
+
+// quotaProof signs in the root operator, which the test has created, and issues
+// the proof a balance change needs. Other requests get none.
+func quotaProof(t *testing.T, body string) (service.AuthIdentity, string) {
+	t.Helper()
+	var request ManageRequest
+	if common.Unmarshal([]byte(body), &request) != nil || request.Action != "add_quota" || request.Id <= 0 ||
+		(request.Mode != "add" && request.Mode != "subtract" && request.Mode != "override") {
+		return service.AuthIdentity{UserID: 9999}, ""
+	}
+	// Only two-factor or a Passkey can prove a balance change.
+	require.NoError(t, model.DB.Where(model.TwoFA{UserId: 9999}).Attrs(model.TwoFA{Secret: "JBSWY3DPEHPK3PXP", IsEnabled: true}).FirstOrCreate(&model.TwoFA{}).Error)
+	require.NoError(t, model.PublishUserAuthCache(9999))
+	bundle, err := service.CreateLoginSession(9999, "password", "127.0.0.1", "manage-user-test")
+	require.NoError(t, err)
+	identity, err := service.ParseAccessToken(bundle.AccessToken)
+	require.NoError(t, err)
+	payload, err := common.Marshal(service.UserQuotaContext{UserID: request.Id, Mode: request.Mode, Value: request.Value})
+	require.NoError(t, err)
+	binding, err := service.BindVerificationOperation(service.VerificationOperation{Scope: service.VerificationScopeUserQuotaAdjust, Context: payload})
+	require.NoError(t, err)
+	proof, _, err := service.IssueSecurityProof(identity, service.VerificationMethodTwoFA, binding)
+	require.NoError(t, err)
+	return identity, proof
 }
 
 // performVerifiedManageUserRequest drives ManageUser as the root operator from
@@ -469,22 +495,35 @@ func TestManageUserQuotaTargetsAndWalletBounds(t *testing.T) {
 			if tc.deleted {
 				require.NoError(t, db.Delete(&user).Error)
 			}
-			if tc.failRead {
-				require.NoError(t, db.Callback().Query().Before("gorm:query").Register("test:quota_read_error", func(tx *gorm.DB) {
-					if tx.Statement.Table == "users" && len(tx.Statement.Selects) == 0 {
+			// Registered only after the operator has signed in.
+			// It fails only the read of the target, not the reads of the operator.
+			registerReadError := func() {
+				require.NoError(t, db.Callback().Query().After("gorm:query").Register("test:quota_read_error", func(tx *gorm.DB) {
+					if user, ok := tx.Statement.Dest.(*model.User); ok && user.Id == tc.targetID {
 						tx.AddError(errors.New("private database error"))
 					}
 				}))
 			}
+			body := fmt.Sprintf(`{"id":%d,"action":"add_quota","mode":%q,"value":%d}`, tc.targetID, tc.mode, tc.value)
 			recorder := httptest.NewRecorder()
 			c, _ := gin.CreateTestContext(recorder)
-			c.Request = httptest.NewRequest(http.MethodPost, "/api/user/manage", strings.NewReader(fmt.Sprintf(`{"id":%d,"action":"add_quota","mode":%q,"value":%d}`, tc.targetID, tc.mode, tc.value)))
+			c.Request = httptest.NewRequest(http.MethodPost, "/api/user/manage", strings.NewReader(body))
 			role := tc.operatorRole
 			if role == 0 {
 				role = common.RoleRootUser
 			}
 			c.Set("id", 9999)
 			c.Set("role", role)
+			if role == common.RoleRootUser {
+				identity, proof := quotaProof(t, body)
+				c.Request.Header.Set("X-Security-Proof", proof)
+				c.Set("session_id", identity.SessionID)
+				c.Set("auth_version", identity.UserAuthVersion)
+				c.Set("session_version", identity.SessionVersion)
+				if tc.failRead {
+					registerReadError()
+				}
+			}
 			ManageUser(c)
 			require.Contains(t, recorder.Body.String(), `"success":false`)
 			if tc.failRead {
@@ -521,7 +560,7 @@ func TestManageUserQuotaMiddlewareKeepsOneOperationPerRequest(t *testing.T) {
 		body, action string
 		success      bool
 	}{
-		{`{"id":9999,"action":"add_quota","mode":"add","value":100}`, "user.quota_add", true},
+		{`{"id":9999,"action":"add_quota","mode":"add","value":100}`, "user.quota_add", false},
 		{`{"id":9999,"action":"add_quota","mode":"subtract","value":0}`, "user.quota_subtract", false},
 		{`{"id":9999,"action":"add_quota","mode":"invalid","value":1}`, "generic", false},
 		{`{"id":`, "generic", false},
@@ -531,7 +570,12 @@ func TestManageUserQuotaMiddlewareKeepsOneOperationPerRequest(t *testing.T) {
 		request.Header.Set("Authorization", "Bearer "+pat)
 		request.Header.Set("Content-Type", "application/json")
 		router.ServeHTTP(recorder, request)
-		assert.Equal(t, http.StatusOK, recorder.Code)
+		// An access token cannot obtain the proof a balance change needs.
+		status := http.StatusOK
+		if tc.action != "generic" {
+			status = http.StatusForbidden
+		}
+		assert.Equal(t, status, recorder.Code)
 		assert.Contains(t, recorder.Body.String(), fmt.Sprintf(`"success":%t`, tc.success))
 		requestID := recorder.Header().Get(common.RequestIdKey)
 		require.NotEmpty(t, requestID)
@@ -562,7 +606,7 @@ func TestManageUserQuotaMiddlewareKeepsOneOperationPerRequest(t *testing.T) {
 		}
 	}
 	require.NoError(t, db.First(&operator, operator.Id).Error)
-	assert.Equal(t, 1100, operator.Quota)
+	assert.Equal(t, 1000, operator.Quota)
 }
 
 func TestManageUserQuotaConcurrentSnapshots(t *testing.T) {
@@ -646,6 +690,9 @@ func TestManageUserQuotaCacheUsesCommittedIntegerDifference(t *testing.T) {
 			assert.Equal(t, tc.before, cache.Quota)
 			_, err = model.GetUserCache(operator.Id)
 			require.NoError(t, err)
+			// Sign in before the failures below are switched on.
+			body := fmt.Sprintf(`{"id":%d,"action":"add_quota","mode":%q,"value":%d}`, user.Id, tc.mode, tc.value)
+			identity, proof := quotaProof(t, body)
 			keys := server.Keys()
 			var quotaKey string
 			for _, key := range keys {
@@ -669,7 +716,7 @@ func TestManageUserQuotaCacheUsesCommittedIntegerDifference(t *testing.T) {
 					}
 				}))
 			}
-			recorder := performManageUserRequest(t, fmt.Sprintf(`{"id":%d,"action":"add_quota","mode":%q,"value":%d}`, user.Id, tc.mode, tc.value))
+			recorder := performVerifiedManageUserRequest(t, body, identity, proof)
 			assert.Contains(t, recorder.Body.String(), fmt.Sprintf(`"success":%t`, !tc.failUpdate))
 			require.NoError(t, db.First(&user, user.Id).Error)
 			assert.Equal(t, tc.after, user.Quota)
@@ -767,4 +814,30 @@ func TestUpdateUserSettingKeepsWhatTheRequestLeavesOut(t *testing.T) {
 			assert.Equal(t, tc.want, user.GetSetting())
 		})
 	}
+}
+
+func TestManageUserQuotaNeedsMainAdministratorAndProof(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	createQuotaTestOperator(t, db, common.RoleRootUser)
+	user := model.User{Username: "quota-owner", Role: common.RoleCommonUser, Quota: 1000, AffCode: "quota-owner-aff"}
+	require.NoError(t, db.Create(&user).Error)
+	body := fmt.Sprintf(`{"id":%d,"action":"add_quota","mode":"add","value":500}`, user.Id)
+	refused := func(identity service.AuthIdentity, proof string) {
+		recorder := performVerifiedManageUserRequest(t, body, identity, proof)
+		assert.Contains(t, recorder.Body.String(), `"success":false`)
+		require.NoError(t, db.First(&user, user.Id).Error)
+		assert.Equal(t, 1000, user.Quota)
+	}
+	refused(service.AuthIdentity{UserID: 9999}, "")
+	// A proof for another amount does not fit.
+	identity, proof := quotaProof(t, strings.Replace(body, "500", "5", 1))
+	refused(identity, proof)
+
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	c.Request = httptest.NewRequest(http.MethodPost, "/api/user/manage", strings.NewReader(body))
+	c.Set("id", 9999)
+	c.Set("role", common.RoleAdminUser)
+	ManageUser(c)
+	assert.Contains(t, recorder.Body.String(), "Only the super administrator can change a balance")
 }

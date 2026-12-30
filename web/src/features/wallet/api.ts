@@ -241,8 +241,13 @@ export async function getAllBillingHistory(
  * Complete a pending order (admin only)
  */
 export async function completeOrder(
-  request: CompleteOrderRequest
+  request: CompleteOrderRequest,
+  proofToken: string
 ): Promise<ApiResponse> {
-  const res = await api.post('/api/user/topup/complete', request)
+  const res = await api.post('/api/user/topup/complete', request, {
+    headers: { 'X-Security-Proof': proofToken },
+    singleUseAuthorization: true,
+    skipErrorHandler: true,
+  })
   return res.data
 }

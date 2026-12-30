@@ -166,9 +166,14 @@ export async function manageUser(
  * Adjust user quota atomically (add/subtract/override)
  */
 export async function adjustUserQuota(
-  payload: ManageUserQuotaPayload
+  payload: ManageUserQuotaPayload,
+  proofToken: string
 ): Promise<ApiResponse<Partial<User>>> {
-  const res = await api.post('/api/user/manage', payload)
+  const res = await api.post('/api/user/manage', payload, {
+    headers: { 'X-Security-Proof': proofToken },
+    singleUseAuthorization: true,
+    skipErrorHandler: true,
+  })
   return res.data
 }
 

@@ -6,6 +6,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -42,6 +43,22 @@ func manageUserQuota(c *gin.Context, req ManageRequest) {
 			}, c)
 		markAuditLogged(c)
 	}()
+
+	// Changing a balance moves money: only the main administrator may do it,
+	// with a fresh proof bound to the account, mode and amount. The model
+	// rejects any other mode.
+	if c.GetInt("role") != common.RoleRootUser {
+		params["failure_reason"] = "permission_denied"
+		common.ApiErrorT(c, "Only the super administrator can change a balance")
+		return
+	}
+	if action != "generic" && req.Id > 0 {
+		authorization := requireAdminUserProof(c, service.VerificationScopeUserQuotaAdjust, service.UserQuotaContext{UserID: req.Id, Mode: req.Mode, Value: req.Value})
+		if authorization == nil {
+			params["failure_reason"] = "verification_required"
+			return
+		}
+	}
 
 	adjustment, err := model.AdjustUserQuota(req.Id, c.GetInt("role"), req.Mode, req.Value)
 	if err != nil {
