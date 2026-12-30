@@ -8090,6 +8090,8 @@
     "Export to Excel": "Export to Excel",
     "Failed to export": "Failed to export",
     "Verify to complete the order": "Verify to complete the order",
-    "Use Passkey or 2FA. Order {{order}} will be credited to the balance.": "Use Passkey or 2FA. Order {{order}} will be credited to the balance."
+    "Use Passkey or 2FA. Order {{order}} will be credited to the balance.": "Use Passkey or 2FA. Order {{order}} will be credited to the balance.",
+    "Verify to change the balance": "Verify to change the balance",
+    "Use Passkey or 2FA. {{change}}": "Use Passkey or 2FA. {{change}}"
   }
 }

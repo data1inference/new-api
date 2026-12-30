@@ -40,6 +40,8 @@ const (
 	VerificationScopeInvoicePaymentConfirm = "invoice.payment.confirm"
 	// Binds the online order an administrator credits by hand.
 	VerificationScopeTopUpComplete = "topup.order.complete"
+	// Binds a balance the administrator changes by hand.
+	VerificationScopeUserQuotaAdjust = "user.quota.adjust"
 	// Administrative step-up scopes bind the managed user into the proof so a
 	// proof issued for one account cannot be replayed against another.
 	VerificationScopeAdminUserCreate       = "admin.user.create"
@@ -85,6 +87,12 @@ type InvoicePaymentContext struct {
 
 type TopUpCompleteContext struct {
 	TradeNo string `json:"trade_no"`
+}
+
+type UserQuotaContext struct {
+	UserID int    `json:"user_id"`
+	Mode   string `json:"mode"`
+	Value  int    `json:"value"`
 }
 
 type AccountBindingContext struct {
@@ -194,6 +202,13 @@ func BindVerificationOperation(operation VerificationOperation) (VerificationBin
 	case VerificationScopeTopUpComplete:
 		var context TopUpCompleteContext
 		if len(fields) != 1 || common.Unmarshal(operation.Context, &context) != nil || context.TradeNo == "" {
+			return VerificationBinding{}, ErrVerificationContextInvalid
+		}
+		normalized = context
+	case VerificationScopeUserQuotaAdjust:
+		var context UserQuotaContext
+		if len(fields) != 3 || common.Unmarshal(operation.Context, &context) != nil || context.UserID <= 0 ||
+			(context.Mode != "add" && context.Mode != "subtract" && context.Mode != "override") {
 			return VerificationBinding{}, ErrVerificationContextInvalid
 		}
 		normalized = context
@@ -347,7 +362,7 @@ func securityVerificationPolicy(scope string, state model.UserVerificationState)
 		methods = append(methods, VerificationMethodPasskey)
 	}
 	switch scope {
-	case VerificationScopeChannelKeyRead, VerificationScopeInvoicePaymentConfirm, VerificationScopeTopUpComplete, VerificationScopePasskeyDelete, VerificationScopeLogin:
+	case VerificationScopeChannelKeyRead, VerificationScopeInvoicePaymentConfirm, VerificationScopeTopUpComplete, VerificationScopeUserQuotaAdjust, VerificationScopePasskeyDelete, VerificationScopeLogin:
 	case VerificationScopeTwoFADisable, VerificationScopeTwoFABackupCodes:
 		if !state.HasTwoFA {
 			return nil, model.ErrTwoFANotEnabled
@@ -403,7 +418,7 @@ func GetVerificationRequirements(identity AuthIdentity, scope string) (*Verifica
 	if state.Status != common.UserStatusEnabled || state.AuthVersion != identity.UserAuthVersion {
 		return nil, ErrAuthTokenInvalid
 	}
-	if (scope == VerificationScopeChannelKeyRead || scope == VerificationScopeInvoicePaymentConfirm || scope == VerificationScopeTopUpComplete) && state.Role != common.RoleRootUser {
+	if (scope == VerificationScopeChannelKeyRead || scope == VerificationScopeInvoicePaymentConfirm || scope == VerificationScopeTopUpComplete || scope == VerificationScopeUserQuotaAdjust) && state.Role != common.RoleRootUser {
 		return nil, ErrVerificationForbidden
 	}
 	if strings.HasPrefix(scope, verificationScopeAdminUserPrefix) && state.Role < common.RoleAdminUser {

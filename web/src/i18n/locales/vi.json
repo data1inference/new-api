@@ -8090,6 +8090,8 @@
     "Export to Excel": "Xuất ra Excel",
     "Failed to export": "Xuất tệp thất bại",
     "Verify to complete the order": "Xác minh để hoàn tất đơn hàng",
-    "Use Passkey or 2FA. Order {{order}} will be credited to the balance.": "Dùng Passkey hoặc 2FA. Đơn hàng {{order}} sẽ được cộng vào số dư."
+    "Use Passkey or 2FA. Order {{order}} will be credited to the balance.": "Dùng Passkey hoặc 2FA. Đơn hàng {{order}} sẽ được cộng vào số dư.",
+    "Verify to change the balance": "Xác minh để thay đổi số dư",
+    "Use Passkey or 2FA. {{change}}": "Dùng Passkey hoặc 2FA. {{change}}"
   }
 }

@@ -41,6 +41,7 @@ export type SecurityProofScope =
   | 'account.delete'
   | 'invoice.payment.confirm'
   | 'topup.order.complete'
+  | 'user.quota.adjust'
   | 'admin.user.create'
   | 'admin.user.update'
   | 'admin.user.delete'
@@ -70,6 +71,14 @@ export type VerificationOperation =
       }
     }
   | { scope: 'topup.order.complete'; context: { trade_no: string } }
+  | {
+      scope: 'user.quota.adjust'
+      context: {
+        user_id: number
+        mode: 'add' | 'subtract' | 'override'
+        value: number
+      }
+    }
   | {
       scope: 'account.binding.bind'
       context: { provider: string; email?: string; code?: string }
@@ -112,6 +121,7 @@ export type VerificationOperation =
         | 'channel.key.read'
         | 'invoice.payment.confirm'
         | 'topup.order.complete'
+        | 'user.quota.adjust'
         | 'account.binding.bind'
         | 'account.binding.unbind'
         | 'access_token.generate'

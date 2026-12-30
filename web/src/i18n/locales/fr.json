@@ -8090,6 +8090,8 @@
     "Export to Excel": "Exporter vers Excel",
     "Failed to export": "Échec de l’exportation",
     "Verify to complete the order": "Vérifiez pour finaliser la commande",
-    "Use Passkey or 2FA. Order {{order}} will be credited to the balance.": "Utilisez une Passkey ou la 2FA. La commande {{order}} sera créditée sur le solde."
+    "Use Passkey or 2FA. Order {{order}} will be credited to the balance.": "Utilisez une Passkey ou la 2FA. La commande {{order}} sera créditée sur le solde.",
+    "Verify to change the balance": "Vérifiez pour modifier le solde",
+    "Use Passkey or 2FA. {{change}}": "Utilisez une Passkey ou la 2FA. {{change}}"
   }
 }

@@ -8090,6 +8090,8 @@
     "Export to Excel": "Excelに出力",
     "Failed to export": "出力に失敗しました",
     "Verify to complete the order": "注文を完了するには認証してください",
-    "Use Passkey or 2FA. Order {{order}} will be credited to the balance.": "Passkeyまたは2FAを使用してください。注文 {{order}} が残高に加算されます。"
+    "Use Passkey or 2FA. Order {{order}} will be credited to the balance.": "Passkeyまたは2FAを使用してください。注文 {{order}} が残高に加算されます。",
+    "Verify to change the balance": "残高を変更するには認証してください",
+    "Use Passkey or 2FA. {{change}}": "Passkeyまたは2FAを使用してください。{{change}}"
   }
 }

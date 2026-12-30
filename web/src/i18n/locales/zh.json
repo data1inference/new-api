@@ -8090,6 +8090,8 @@
     "Export to Excel": "导出到 Excel",
     "Failed to export": "导出失败",
     "Verify to complete the order": "验证以完成订单",
-    "Use Passkey or 2FA. Order {{order}} will be credited to the balance.": "使用 Passkey 或 2FA。订单 {{order}} 将计入余额。"
+    "Use Passkey or 2FA. Order {{order}} will be credited to the balance.": "使用 Passkey 或 2FA。订单 {{order}} 将计入余额。",
+    "Verify to change the balance": "验证以更改余额",
+    "Use Passkey or 2FA. {{change}}": "使用 Passkey 或 2FA。{{change}}"
   }
 }
